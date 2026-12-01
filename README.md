@@ -107,3 +107,12 @@ profile:
 
 - **Rayleigh-Bénard convection** in 2D/3D using FNO, with datasets generated via the pseudo-spectral solver [Dedalus](https://dedalus-project.readthedocs.io/en/latest/) for 2D and [pySDC](https://zenodo.org/records/15196003) for 3D.
 - **Particle-In-Cell** (1D/2D/3D) algorithm using FNO for electric field prediction
+## NEOPIC paper code and models trained with it
+
+The configurations of the NEOPIC papers are in `config/neopic_paper/` (see its README),
+and the PIC evaluation script is `scripts/pic_eval/eval.py`.
+Models trained before the merge of the NEOPIC branch (tags `neopic-arxiv-v1` and
+`neopic-arxiv-v1-nufft`) are not reproduced exactly by the current code, which
+(i) maps the normalized positions with 2π instead of 6.28, (ii) orders the 2D Fourier
+modes of the Vandermonde transform as the NUFFT does (no x/y permutation), and (iii) runs
+inference in full FP32 instead of TF32. Use these tags to reproduce the paper results.
