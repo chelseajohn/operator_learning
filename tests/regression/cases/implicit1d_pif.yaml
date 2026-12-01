@@ -1,0 +1,96 @@
+simu:
+  picFile: None
+  nDim: 1
+sample:
+  iEnd: 600
+  step: 1
+data:
+  dataClass: pic
+  outType: solution
+  outScaling: 1
+  space_dim: 1
+  xStep: 1
+  yStep: 1
+  zStep: 1
+  seed: null
+  dataFile: REGDATA/data/stats_1d_4miniapps.h5
+  trainRatio: 0.8
+  batchSize: 20
+  val_batchSize: 1
+  sampling_mode: None
+model:
+  da: 1
+  du: 1
+  dv: 32
+  kX: 16
+  kY: None
+  kZ: None
+  n_dims: 1
+  n_layers: 4
+  bias: false
+  non_linearity: gelu
+  scaling_layers: 2
+  use_postfnochannel_mlp: false
+  channel_mlp_expansion: 4
+  use_skip_connection: false
+  skip_type: soft-gating
+  use_dse: true
+  use_kb: false
+  use_toeplitz: false
+  matrix_free: false
+optim:
+  name: adam
+  lr: 0.001
+  weight_decay: 1.0e-05
+lr_scheduler:
+  scheduler: StepLR
+  step_size: 50.0
+  gamma: 0.5
+loss:
+  name: L1Loss
+parallel_strategy:
+  ddp: false
+  tp: false
+  tp_size: 1
+  gpus_per_node: 4
+train:
+  trainDir: .
+  epochs: 250
+  checkpoint: REGDATA/checkpoints/implicit1d_paper.pt
+  saveInterval: 50
+  disableTensorboard: true
+eval:
+  runId: 1
+  imgExt: png
+  evalDir: EVALDIR
+  dim: 1
+  kc: 0.5
+  NG: 32
+  T: 5.0
+  dt: 1.0
+  Vt: 1
+  nParticle: 100000
+  Qm: -1
+  alpha: 0.05
+  testCase: weakLandau
+  ref: pif
+  ml_time_int: implicit
+  implicitVerbose: false
+  saveEvery: 1
+  tf32: false
+profile:
+  enableProfiler: false
+  profiler: nsys
+  profileDir: nsysProf
+  evalOnly: false
+  input_shape:
+  - 1
+  - 2
+  - 10000
+  use_amp: 0
+  use_complex_amp: 0
+  benchmark: true
+  niter: 5
+  compile_eval: 0
+  compile_train: 0
+  compile_mode: default
