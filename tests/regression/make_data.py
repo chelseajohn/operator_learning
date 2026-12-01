@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Create the small input files of the regression tests in $REGDATA/data from the
-full datasets (run once, on a login node; documents where the inputs come from).
+Create the small input files of the regression tests from the full datasets. Kept for
+reference: the result is published as the Hugging Face dataset
+NEOPIC-framework/neopic-regression, which the tests download (fetch_data.py).
 
   python make_data.py <REGDATA> <source.yaml>
 
@@ -31,7 +32,6 @@ import yaml
 def copy_stats(src, dst):
     with h5py.File(src, "r") as fi, h5py.File(dst, "w") as fo:
         fi.copy(fi["infos"], fo, name="infos")
-        fo.attrs["source"] = os.path.abspath(src)
 
 
 def cut_barnes_hut(src, dst, n_steps):
@@ -39,7 +39,6 @@ def cut_barnes_hut(src, dst, n_steps):
         for key in ("pos_bh", "vel_bh", "Eout_bh"):
             d = fi[key]
             fo.create_dataset(key, data=d[:n_steps], chunks=(1,) + d.shape[1:])
-        fo.attrs["source"] = os.path.abspath(src)
         fo.attrs["nSteps"] = n_steps
 
 

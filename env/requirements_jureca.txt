@@ -1,0 +1,13 @@
+# Packages installed in the venv on top of the JURECA modules of env/setup_jureca.sh
+# (torch, numpy, scipy, cupy, h5py, mpi4py, pandas, matplotlib come from the modules).
+configmypy==0.2.0
+finufft==2.5.1
+cufinufft==2.5.1
+pytorch-finufft==0.1.0
+torchkbnufft==1.5.2
+opt-einsum==3.4.0
+ruamel.yaml==0.19.1
+PyYAML==6.0.4
+tqdm==4.70.1
+tensorboard==2.21.0
+huggingface_hub==1.30.0
