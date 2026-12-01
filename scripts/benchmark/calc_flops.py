@@ -16,9 +16,9 @@ import argparse
 import torch
 import torchprofile
 from calflops import calculate_flops
-from operator_learning.utils.misc import readConfig, enable_tf32_only_on_a100
+from operator_learning.utils.misc import readConfig, set_tf32
 from operator_learning.model import FNO
-enable_tf32_only_on_a100()
+set_tf32(True)
 
 # -----------------------------------------------------------------------------
 # Script parameters

@@ -22,7 +22,6 @@ from operator_learning.utils.misc import (
     optimizer_step, 
     scheduler_step,
     register_dtype_hooks,
-    enable_tf32_only_on_a100,
     set_tf32,
     count_flops,
     clone_grads,
