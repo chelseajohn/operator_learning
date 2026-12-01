@@ -1,8 +1,16 @@
 # Environment
 
 The code needs Python with PyTorch and CuPy for the CUDA version of the machine, plus the packages
-of `requirements.txt` (repository root). Any setup that provides them works; for the regression
-tests, use it with `ENVSCRIPT=none` (see `tests/regression/README.md`).
+of `requirements.txt` (repository root).
+
+On other machines, install these packages in any way (venv, conda, container), activate the
+environment, and run the regression tests with `ENVSCRIPT=none`, so that `run.sh` uses the active
+environment instead of loading the JURECA setup (see `tests/regression/README.md`):
+
+```bash
+conda activate <env>        # or: source <venv>/bin/activate
+ENVSCRIPT=none tests/regression/run.sh --local <data dir> <out dir>
+```
 
 ## JURECA-DC (tested setup)
 
