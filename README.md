@@ -109,8 +109,9 @@ profile:
 - **Particle-In-Cell** (1D/2D/3D) algorithm using FNO for electric field prediction
 ## NEOPIC paper code and models trained with it
 
-The configurations of the NEOPIC papers are in `config/neopic_paper/` (see its README),
-and the PIC evaluation script is `scripts/pic_eval/eval.py`.
+The PIC evaluation script is `scripts/pic_eval/eval.py`; its options are listed in the
+`eval` section of `config/electrostatic_plasma2d_pic.yaml`. The configurations of the NEOPIC
+papers are in `config/neopic_paper/` of the tags below.
 Models trained before the merge of the NEOPIC branch (tags `neopic-arxiv-v1` and
 `neopic-arxiv-v1-nufft`) are not reproduced exactly by the current code, which
 (i) maps the normalized positions with 2π instead of 6.28, (ii) orders the 2D Fourier
