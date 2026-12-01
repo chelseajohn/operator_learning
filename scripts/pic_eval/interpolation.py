@@ -5,103 +5,20 @@ import sys
 from pathlib import Path
 base_path = Path(__file__).resolve().parents[1]
 sys.path.append(str(base_path))
-import numpy as np
 import cupy as cp
-from scipy import sparse
-from cupyx.scipy import sparse as sparsecp
 from cupyx import scatter_add
 import cufinufft
-from dynamics import toPeriodic
 
-def interpMatrix(XP: cp.ndarray, wp: float, DX: cp.ndarray, N: int, NG: int, p: cp.ndarray,L: cp.ndarray, dim:int) -> sparsecp.csr_matrix:
-    """
-    Construct the projection (interpolation) matrix from particles to grid.
-
-    Args:
-        XP (cp.ndarray): Particle positions (1D array, shape: [N]).
-        wp (float): Particle weights.
-        DX (cp.ndarray): Grid spacing.
-        N (int): Number of particles.
-        NG (int): Number of grid points.
-        p (cp.ndarray): Particle indices (0..N-1).
-        L (cp.ndarray): Length of container.
-        dim (int): Dimension
-
-    Returns:
-        cupyx.scipy.sparse.csr_matrix: Sparse interpolation matrix of shape (N, NG).
-
-    Notes:
-        - Uses quadratic (3-point) weighting to distribute particle quantities to the grid.
-        - Applies periodic boundary conditions on grid indices.
-        - Useful for projecting charge, current, or other particle quantities to a uniform grid.
-    """
-
-    if dim == 1:
-        g1 = cp.floor(XP / DX[0]).astype(int)          # primary grid index
-        g = cp.array([g1 - 1, g1, g1 + 1])             # neighbors for quadratic interpolation
-        delta = XP % DX[0]
-        fraz = cp.array([(1 - delta) ** 2 / 2,
-                        1 - ((1 - delta) ** 2 / 2 + delta ** 2 / 2),
-                        delta ** 2 / 2] * wp)
-
-        # apply periodic boundary conditions
-        g = toPeriodic(g, NG, discrete=True)
-
-        # construct sparse interpolation matrix
-        return (sparsecp.csr_matrix((fraz[0], (p, g[0])), shape=(N, NG)) +
-                sparsecp.csr_matrix((fraz[1], (p, g[1])), shape=(N, NG)) +
-                sparsecp.csr_matrix((fraz[2], (p, g[2])), shape=(N, NG)))
-    else:
-        g0, g1 = cp.floor(XP[0] / DX[0]).astype(int), cp.floor(XP[1] / DX[1]).astype(int)
-        g = cp.array([[g0 - 1, g0, g0 + 1],[g1 - 1, g1, g1 + 1]])
-        a, b = XP[0] % DX[0], XP[1] % DX[1]
-        c1, c2, c3, c4 = (DX[0]-a)**2, (DX[1]-b)**2, DX[0]**2 + 2 * DX[0] * a - 2 * a**2, DX[1]**2 + 2 * DX[1] * b - 2 * b**2
-        tot = (DX[0] * DX[1]) ** 2
-        A = c1 * c2 / (4*tot)
-        B = c2 * c3 / (4*tot)
-        C = a**2 * c2/ (4*tot)
-        D = c1 * c4 / (4*tot)
-        F = a**2 * c4 / (4*tot)
-        G = b**2 * c1 / (4*tot)
-        H = b**2 * c3 / (4*tot)
-        I = a**2 * b**2 / (4*tot)
-        E = 1 - A - B - C - D - F - G - H - I
-        fraz = cp.array([A, B, C, D, E, F, G, H, I] * wp)
-        g[0] = toPeriodic(g[0], int(L[0]/DX[0]), True)
-        g[1] = toPeriodic(g[1], int(L[1]/DX[1]), True)
-        matrices = sparsecp.csr_matrix((N, NG**2))
-        for i in range(3):
-            for j in range(3):
-                matrices = matrices + sparsecp.csr_matrix((fraz[3*i+j], (p, int(L[1]/DX[1]) * g[0,i] + g[1,j])),shape=(N, NG**2))
-
-        return matrices
+# Relative tolerance of the NUFFTs of the PIF reference solver (1e-12 for the
+# accuracy runs; looser values, e.g. 1e-6, for timings). Set with set_nufft_eps
+# or the eval option pifNufftTol.
+NUFFT_EPS = 1e-12
 
 
+def set_nufft_eps(eps):
+    global NUFFT_EPS
+    NUFFT_EPS = float(eps)
 
-def interpolate(M: sparsecp.csr_matrix, DX: cp.ndarray, L: cp.ndarray, NG: int, Q: float, rho_back: float, dim:int) -> cp.ndarray:
-    """
-    Interpolate particle quantities to grid and compute grid density.
-
-    Args:
-        M (sparsecp.csr_matrix): Particle-to-grid interpolation matrix (N x NG).
-        DX (cp.ndarray): Grid spacing.
-        L (cp.ndarray): Length of container.
-        NG (int): Number of grid points.
-        Q (float): Particle charge.
-        rho_back (float): Background charge density.
-        dim (int): Dimension
-
-    Returns:
-        cp.ndarray: Grid charge density of shape (NG,).
-
-    Notes:
-        - Computes ρ = Q / DX * sum(M) + background density.
-        - Useful to compute total charge on each grid cell from particles.
-    """
-    if dim == 1:
-        return cp.asarray((Q / DX[0]) * M.sum(0) + rho_back * cp.ones([1, NG]))[0]
-    else:
-        return (Q / (DX[0]*DX[1])) * M.sum(0).reshape([int(L[0]/DX[0]), int(L[1]/DX[1])])
 
 def scatterFourier(XP, SHat, NG, N, Q, L, dim, testCase, wp=1):
     """
@@ -129,7 +46,7 @@ def scatterFourier(XP, SHat, NG, N, Q, L, dim, testCase, wp=1):
                 XP[0] * 2 * cp.pi / L[0],
                 0j + cp.zeros(N) + wp,
                 n_modes=NG,
-                eps=1e-12,
+                eps=NUFFT_EPS,
                 isign=-1,
                 modeord=1)) / L[0]
 
@@ -143,7 +60,7 @@ def scatterFourier(XP, SHat, NG, N, Q, L, dim, testCase, wp=1):
                     XP[1] * cp.pi / L[1],
                     0j + cp.zeros(N) + wp,
                     n_modes=(2*NG,2*NG),
-                    eps=1e-12,
+                    eps=NUFFT_EPS,
                     isign=-1,
                     modeord=1) / ((2 * L[0]) * (2 * L[1]))
         else:
@@ -152,7 +69,7 @@ def scatterFourier(XP, SHat, NG, N, Q, L, dim, testCase, wp=1):
                     XP[1] * 2 * cp.pi / L[1],
                     0j + cp.zeros(N) + wp,
                     n_modes=(NG,NG),
-                    eps=1e-12,
+                    eps=NUFFT_EPS,
                     isign=-1,
                     modeord=1)) / (L[0] * L[1])
     else:
@@ -162,7 +79,7 @@ def scatterFourier(XP, SHat, NG, N, Q, L, dim, testCase, wp=1):
                 XP[2] * 2 * cp.pi / L[2],
                 0j + cp.zeros(N) + wp,
                 n_modes=(NG,NG,NG),
-                eps=1e-12,
+                eps=NUFFT_EPS,
                 isign=-1,
                 modeord=1,
                 gpu_method=3)) / (L[0] * L[1] * L[2])
@@ -173,13 +90,13 @@ def scatterFourier(XP, SHat, NG, N, Q, L, dim, testCase, wp=1):
 def gatherFourier(XP, EHat, SHat, QM, L, dim, testCase, wp=1):
     if dim == 1:
         coeff1 = EHat * SHat
-        Ep = cp.real(cufinufft.nufft1d2(XP[0] * 2 * cp.pi / L[0], coeff1, eps=1e-12, isign=1, modeord=1))
+        Ep = cp.real(cufinufft.nufft1d2(XP[0] * 2 * cp.pi / L[0], coeff1, eps=NUFFT_EPS, isign=1, modeord=1))
         a = (QM / wp) * Ep
     elif(dim == 2):
         if(testCase == 'cyclotron'):
             assert dim == 2, 'Cyclotron test case only for 2D' 
-            Exp = cp.real(cufinufft.nufft2d2(XP[0] * cp.pi / L[0] + cp.pi, XP[1] * cp.pi / L[1] + cp.pi, EHat[0], eps=1e-12, isign=1, modeord=1))
-            Eyp = cp.real(cufinufft.nufft2d2(XP[0] * cp.pi / L[0] + cp.pi, XP[1] * cp.pi / L[1] + cp.pi, EHat[1], eps=1e-12, isign=1, modeord=1))
+            Exp = cp.real(cufinufft.nufft2d2(XP[0] * cp.pi / L[0] + cp.pi, XP[1] * cp.pi / L[1] + cp.pi, EHat[0], eps=NUFFT_EPS, isign=1, modeord=1))
+            Eyp = cp.real(cufinufft.nufft2d2(XP[0] * cp.pi / L[0] + cp.pi, XP[1] * cp.pi / L[1] + cp.pi, EHat[1], eps=NUFFT_EPS, isign=1, modeord=1))
             a1 = (QM / wp) * Exp
             a2 = (QM / wp) * Eyp
             Ep = cp.stack([Exp, Eyp], axis=0)
@@ -187,20 +104,20 @@ def gatherFourier(XP, EHat, SHat, QM, L, dim, testCase, wp=1):
 
         else:
             coeff1 = EHat[0] * SHat
-            Exp = cp.real(cufinufft.nufft2d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], coeff1, eps=1e-12, isign=1, modeord=1))
+            Exp = cp.real(cufinufft.nufft2d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], coeff1, eps=NUFFT_EPS, isign=1, modeord=1))
             coeff2 = EHat[1] * SHat
-            Eyp = cp.real(cufinufft.nufft2d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], coeff2, eps=1e-12, isign=1, modeord=1))
+            Eyp = cp.real(cufinufft.nufft2d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], coeff2, eps=NUFFT_EPS, isign=1, modeord=1))
             a1 = (QM / wp) * Exp
             a2 = (QM / wp) * Eyp
             Ep = cp.stack([Exp, Eyp], axis=0)
             a = cp.stack([a1, a2], axis=0)
     else:
         coeff1 = EHat[0] * SHat
-        Exp = cp.real(cufinufft.nufft3d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], XP[2] * 2 * cp.pi / L[2], coeff1, eps=1e-12, isign=1, modeord=1))
+        Exp = cp.real(cufinufft.nufft3d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], XP[2] * 2 * cp.pi / L[2], coeff1, eps=NUFFT_EPS, isign=1, modeord=1))
         coeff2 = EHat[1] * SHat
-        Eyp = cp.real(cufinufft.nufft3d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], XP[2] * 2 * cp.pi / L[2], coeff2, eps=1e-12, isign=1, modeord=1))
+        Eyp = cp.real(cufinufft.nufft3d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], XP[2] * 2 * cp.pi / L[2], coeff2, eps=NUFFT_EPS, isign=1, modeord=1))
         coeff3 = EHat[2] * SHat
-        Ezp = cp.real(cufinufft.nufft3d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], XP[2] * 2 * cp.pi / L[2], coeff3, eps=1e-12, isign=1, modeord=1))
+        Ezp = cp.real(cufinufft.nufft3d2(XP[0] * 2 * cp.pi / L[0], XP[1] * 2 * cp.pi / L[1], XP[2] * 2 * cp.pi / L[2], coeff3, eps=NUFFT_EPS, isign=1, modeord=1))
         a1 = (QM / wp) * Exp
         a2 = (QM / wp) * Eyp
         a3 = (QM / wp) * Ezp
@@ -221,8 +138,6 @@ def p2g_g2p_nostencil_arrays(XP, DX, NG, L, dim,
 
     Fully vectorized on GPU, works for 1D, 2D and 3D.
     """
-    #N = wp.shape[0]
-    #wp = wp.astype(dtype, copy=False)
 
     rho = None
     Ep = None
@@ -428,10 +343,19 @@ def p2g_g2p_nostencil_arrays(XP, DX, NG, L, dim,
                         Eyp += w * Ey[idx]
                         Ezp += w * Ez[idx]
 
+            if(testCase == 'penning'):
+                #Add quadrupole external electric field
+                Ex_ext = -(15 / L[0]) * (x - (L[0]/2))
+                Ey_ext = -(15 / L[1]) * (y - (L[1]/2))
+                Ez_ext =  (30 / L[2]) * (z - (L[2]/2))
+
             if return_Ep:
                 Ep = cp.stack([Exp, Eyp, Ezp], axis=0)
 
             if QM is not None:
-                a = QM * cp.stack([Exp, Eyp, Ezp], axis=0)
+                if(testCase == 'penning'):
+                    a = QM * cp.stack([(Exp + Ex_ext), (Eyp + Ey_ext), (Ezp + Ez_ext)], axis=0)
+                else:
+                    a = QM * cp.stack([Exp, Eyp, Ezp], axis=0)
         
         return rho, Ep, a

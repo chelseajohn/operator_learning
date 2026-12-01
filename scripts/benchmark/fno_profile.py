@@ -39,7 +39,7 @@ import argparse
 import torch
 import torch.multiprocessing as mp
 from torch.profiler import profile, ProfilerActivity, schedule
-from operator_learning.utils.misc import readConfig, print_rank0, enable_tf32_only_on_a100
+from operator_learning.utils.misc import readConfig, print_rank0, set_tf32
 
 # -----------------------------------------------------------------------------
 # Script parameters
@@ -206,10 +206,7 @@ if __name__ == "__main__":
     torch.autograd.set_detect_anomaly(True)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-    # enable_tf32_only_on_a100()
-    torch.set_float32_matmul_precision("high")  # Enable TF32 matmul
-    torch.backends.cuda.matmul.allow_tf32 = True
-    torch.backends.cudnn.allow_tf32 = True
+    set_tf32(True)   # TF32 matmul/cuDNN (compute capability >= 8.0)
     
     main(args)
     

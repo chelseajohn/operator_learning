@@ -20,7 +20,7 @@ class VandermondeTransform:
         self.dim = dim
         self.kX = kX
         if x_pos_min != 0.0 or x_pos_max != 1.0:
-            x_positions = (x_positions - x_pos_min) / x_pos_max             
+            x_positions = (x_positions - x_pos_min) / (x_pos_max - x_pos_min)             
         self.x_positions = x_positions*2*torch.pi 
         self.batch_size = x_positions.shape[0]
         self.number_points = x_positions.shape[1]
@@ -37,7 +37,7 @@ class VandermondeTransform:
                                  torch.arange(start=-(self.kY), end=0, dtype=dtype, device=device)),
                                  0).repeat(self.batch_size, 1)[:,:,None] # [B, 2kY, 1]
             if y_pos_min != 0.0 or y_pos_max != 1.0:
-                y_positions = (y_positions - y_pos_min) / y_pos_max              
+                y_positions = (y_positions - y_pos_min) / (y_pos_max - y_pos_min)              
             self.y_positions = y_positions*2*torch.pi 
             self.Vt = self.make_2Dmatrix()
         else:
@@ -46,7 +46,7 @@ class VandermondeTransform:
                                  torch.arange(start=-(self.kY), end=0, dtype=dtype, device=device)),
                                  0).repeat(self.batch_size, 1)[:,:,None] # [B, 2kY, 1]
             if y_pos_min != 0.0 or y_pos_max != 1.0:
-                y_positions = (y_positions - y_pos_min) / y_pos_max              
+                y_positions = (y_positions - y_pos_min) / (y_pos_max - y_pos_min)              
             self.y_positions = y_positions*2*torch.pi 
 
             self.kZ = kZ if kZ is not None else kZ
@@ -54,7 +54,7 @@ class VandermondeTransform:
                                  torch.arange(start=-(self.kZ), end=0, dtype=dtype, device=device)),
                                  0).repeat(self.batch_size, 1)[:,:,None] # [B, 2kZ, 1]
             if z_pos_min != 0.0 or z_pos_max != 1.0:
-                z_positions = (z_positions - z_pos_min) / z_pos_max                  
+                z_positions = (z_positions - z_pos_min) / (z_pos_max - z_pos_min)                  
             self.z_positions = z_positions*2*torch.pi   
             self.Vt = self.make_3Dmatrix()
 

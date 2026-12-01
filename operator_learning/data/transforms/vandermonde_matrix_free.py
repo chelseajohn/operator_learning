@@ -22,7 +22,7 @@ class VandermondeTransformMatrixFree:
         self.dim = dim
         self.kX = kX
         if x_pos_min != 0.0 or x_pos_max != 1.0:
-            x_positions = (x_positions - x_pos_min) / x_pos_max             
+            x_positions = (x_positions - x_pos_min) / (x_pos_max - x_pos_min)             
         self.x_positions = x_positions*2*torch.pi 
         self.X_ = torch.cat((torch.arange(self.kX, dtype=dtype, device=device), 
                              torch.arange(start=-(self.kX), end=0, dtype=dtype, device=device)), 
@@ -37,7 +37,7 @@ class VandermondeTransformMatrixFree:
                                  torch.arange(start=-(self.kY), end=0, dtype=dtype, device=device)),
                                  0)
             if y_pos_min != 0.0 or y_pos_max != 1.0:
-                y_positions = (y_positions - y_pos_min) / y_pos_max              
+                y_positions = (y_positions - y_pos_min) / (y_pos_max - y_pos_min)              
             self.y_positions = y_positions*2*torch.pi 
             self.Fy = torch.exp(-1j * self.Y_[None, :, None] * self.y_positions[:, None, :]) #(batchsize, 2*kY, nParticle)
         if dim > 2:
@@ -46,7 +46,7 @@ class VandermondeTransformMatrixFree:
                                  torch.arange(start=-(self.kZ), end=0, dtype=dtype, device=device)),
                                  0)
             if z_pos_min != 0.0 or z_pos_max != 1.0:
-                z_positions = (z_positions - z_pos_min) / z_pos_max                  
+                z_positions = (z_positions - z_pos_min) / (z_pos_max - z_pos_min)                  
             self.z_positions = z_positions*2*torch.pi              
             self.Fz = torch.exp(-1j * self.Z_[None, :, None] * self.z_positions[:, None, :]) #(batchsize, 2*kZ, nParticle)
 

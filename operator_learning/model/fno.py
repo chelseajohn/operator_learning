@@ -405,9 +405,9 @@ class FNO(nn.Module):
         return elementFrame
 
 if __name__ == "__main__":
-    # enable TF32 on A100 
-    from operator_learning.utils.misc import enable_tf32_only_on_a100
-    enable_tf32_only_on_a100()
+    # enable TF32 (compute capability >= 8.0)
+    from operator_learning.utils.misc import set_tf32
+    set_tf32(True)
     # Quick script testing
     model1D = FNO(da=2, dv=4, du=1, n_layers=4, kX=12, n_dims=1, use_dse=True, use_kb=False, use_toeplitz=False)
     model2D = FNO(da=3, dv=6, du=2, n_layers=4, kX=12, kY=12, n_dims=2, use_dse=True, use_kb=False, use_toeplitz=False)

@@ -1,6 +1,5 @@
 import cupy as cp
 import cupyx.scipy.special as sp
-from scipy import special
 
 
 def specKernel(NG, L, dx, dim, order=2):
@@ -17,7 +16,6 @@ def specKernel(NG, L, dx, dim, order=2):
         SHat0 = cp.append([1], SHat0)
         SHat1 = (cp.sin(K * dx[1] / 2) / (K * dx[1] / 2)) ** order
         SHat1 = cp.append([1], SHat1)
-        #return cp.kron(SHat0, SHat1)
         return SHat0[:, None] * SHat1[None, :]
     else:
         SHat0 = (cp.sin(K * dx[0] / 2) / (K * dx[0] / 2)) ** order
@@ -26,24 +24,9 @@ def specKernel(NG, L, dx, dim, order=2):
         SHat1 = cp.append([1], SHat1)
         SHat2 = (cp.sin(K * dx[2] / 2) / (K * dx[2] / 2)) ** order
         SHat2 = cp.append([1], SHat2)
-        #breakpoint()
         return SHat0[:, None, None] * SHat1[None, :, None] * SHat2[None, None, :]
 
     
-def circleKernel(NG, L, order=2):
-    r = cp.min(L / NG)
-    Ja = cp.arange(0, NG[0] // 2)
-    Jb = Ja[:0:-1]
-    J = (cp.append(cp.append(Ja, [- NG[0] // 2]), - Jb) * 2 * cp.pi / L[0]) ** 2 * cp.ones([NG[1], 1])
-    Ka = cp.arange(0, NG[1] // 2)
-    Kb = Ka[:0:-1]
-    K = (cp.append(cp.append(Ka, [- NG[1] // 2]), - Kb) * 2 * cp.pi / L[1]) ** 2 * cp.ones([NG[0], 1])
-    Kabsolute = cp.transpose(cp.sqrt(J + cp.transpose(K)))
-    Kabsolute[0,0] = 1  # avoid 0 on denominator
-    SHat = (2 * special.j1(r * Kabsolute) / (r * Kabsolute)) ** order
-    SHat[0, 0] = 1
-    return SHat
-
 def freeSpaceKernelsPIF(NG, L):
     # Prepare for convolution kernel:
     extension = 4
@@ -60,9 +43,7 @@ def freeSpaceKernelsPIF(NG, L):
     J = cp.fft.fftshift(wm) * cp.ones([NG * extension, 1])
     Kabsolute = cp.transpose(cp.sqrt(J**2 + cp.transpose(J)**2))
     Kabsolute[0,0] = 1  # avoid 0 on denominator
-    SHat = (2 * sp.j1(r * Kabsolute) / (r * Kabsolute)) ** 2 
-    SHat[0, 0] = 1
-    SHat = SHat * (L[0] / NG) ** 2 / (r **2)
+    SHat = cp.ones_like(Kabsolute)
     
     green1 = SHat * cp.fft.fftshift(green)
     green2 = SHat ** 2 * cp.fft.fftshift(green)
