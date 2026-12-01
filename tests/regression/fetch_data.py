@@ -15,7 +15,7 @@ import sys
 from huggingface_hub import snapshot_download
 
 REPO_ID = "NEOPIC-framework/neopic-regression"
-REVISION = os.environ.get("NEOPIC_REGDATA_REVISION", "35591798c121491cffcdb64dd14c2f5ffa801153")
+REVISION = os.environ.get("NEOPIC_REGDATA_REVISION", "761a6b6e2beaffef23dcdd1fcdf732216f5fc9b0")
 
 
 def main():

@@ -13,7 +13,7 @@ data:
   yStep: 1
   zStep: 1
   seed: null
-  dataFile: REGDATA/data/stats_cyc2d_pepc500k.h5
+  dataFile: REGDATA/data/stats_cyc2d_500k.h5
   trainRatio: 0.8
   batchSize: 12
   val_batchSize: 1

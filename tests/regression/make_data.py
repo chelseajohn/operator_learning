@@ -10,14 +10,14 @@ NEOPIC-framework/neopic-regression, which the tests download (fetch_data.py).
 
   stats:                       # normalization statistics (only infos/ is copied)
     <name>: <normalized dataset .h5>
-  barnes_hut:                  # PEPC (Barnes-Hut) references, first nSteps steps
+  barnes_hut:                  # Barnes-Hut reference runs, first nSteps steps
     <name>: <Reference_bh_*.h5>
   nSteps: 8
   copy:                        # files copied unchanged (checkpoints, training data)
     <target path relative to REGDATA>: <source file>
 
 Evaluation only reads infos/output_mean and infos/output_std from data.dataFile,
-so a file with the infos/ group of the training dataset is enough. The PEPC
+so a file with the infos/ group of the training dataset is enough. The Barnes-Hut
 references are cut to the steps the test cases run (initial particles at step 0,
 fields and trajectories up to T/dt + 1).
 """

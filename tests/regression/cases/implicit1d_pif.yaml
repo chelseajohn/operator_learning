@@ -56,7 +56,7 @@ parallel_strategy:
 train:
   trainDir: .
   epochs: 250
-  checkpoint: REGDATA/checkpoints/implicit1d_paper.pt
+  checkpoint: REGDATA/checkpoints/implicit1d_2pi.pt
   saveInterval: 50
   disableTensorboard: true
 eval:
