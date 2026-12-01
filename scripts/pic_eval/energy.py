@@ -22,7 +22,7 @@ def kinetic(vp: cp.ndarray, Q: float, QM: float = -1, wp: float = 1, dim: int = 
     Returns:
         float: Total kinetic energy of the system.
     """
-    return Q * wp * cp.sum(vp ** 2) * 0.5  / QM
+    return cp.sum((Q / QM) * (vp ** 2)) * 0.5
 
 def potential(rho: np.ndarray, phi: np.ndarray, dx: np.ndarray, dim:int = 1) -> float:
     """

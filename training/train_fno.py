@@ -992,3 +992,9 @@ class FourierNeuralOperator:
         else:
             u1 = outp.cpu().detach().numpy()
         return u1
+
+    def field(self, x_t):
+        self.model.eval()
+        return self.model(x_t[None, None, :]).squeeze()
+        #return x_t
+        #return self.model(x_t).squeeze()
