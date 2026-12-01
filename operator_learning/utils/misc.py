@@ -164,6 +164,21 @@ def register_dtype_hooks(model):
             hooks.append(hook)
     return hooks
 
+def set_tf32(enabled: bool) -> bool:
+    """
+    Switch TF32 matrix multiplications and convolutions on or off on GPUs that
+    support them (compute capability >= 8.0: A100, H100, GH200, ...).
+    Returns whether TF32 is now enabled.
+    """
+    if not torch.cuda.is_available():
+        return False
+    major, _ = torch.cuda.get_device_capability(torch.cuda.current_device())
+    on = bool(enabled) and major >= 8
+    torch.set_float32_matmul_precision("high" if on else "highest")
+    torch.backends.cuda.matmul.allow_tf32 = on
+    torch.backends.cudnn.allow_tf32 = on
+    return on
+
 def enable_tf32_only_on_a100():
     """
     Function to switch on TF32 on A100

@@ -23,6 +23,7 @@ from operator_learning.utils.misc import (
     scheduler_step,
     register_dtype_hooks,
     enable_tf32_only_on_a100,
+    set_tf32,
     count_flops,
     clone_grads,
     clone_state_dict,
@@ -51,6 +52,7 @@ class FourierNeuralOperator:
         self.debug = debug
         self.benchmark = benchmark
         self.fno_dtype = fno_dtype
+        self.tf32 = False   # TF32 at inference (__call__); set by the caller, e.g. eval option tf32
         self.model_dtype = model_dtype   # FNO_DSE layer is kept in fno_dtype, choose float32 or float64 for other layers
         self.use_amp = use_amp
         self.use_complex_amp = use_complex_amp  # explicit casting to Float16 for complex numbers
@@ -968,7 +970,7 @@ class FourierNeuralOperator:
     # Inference method
     # -------------------------------------------------------------------------
     def __call__(self, u0, nEval=1):
-        # enable_tf32_only_on_a100()
+        set_tf32(self.tf32)
         model = self.model.eval()
 
         if self.device == 'cpu':

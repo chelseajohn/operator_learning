@@ -109,6 +109,10 @@ parser.add_argument(
     help="explicit push: the initial velocity is v^{-1/2} as in PEPC (full first step); "
          "False: v^0, half first step (second-order Boris/leapfrog)")
 parser.add_argument(
+    "--tf32", default=True, type=lambda s: str(s).lower() not in ("0", "false", "no"),
+    help="NEOPIC inference with TF32 matrix multiplications (GPUs with compute capability >= 8.0); "
+         "false: full FP32")
+parser.add_argument(
     "--pifNufftTol", default=1e-12, type=float,
     help="relative NUFFT tolerance of the PIF reference solver (1e-6 was used for the timings)")
 parser.add_argument(
@@ -214,6 +218,8 @@ if checkpoint is not None:
         parallel_strategy=infer_parallel_strategy,
         evalConfig=evalConfig
     )
+    fno_model.tf32 = bool(args.tf32)
+    print(f"NEOPIC inference with TF32: {fno_model.tf32}")
     # extract TP params to later pass into PICVisualizer
     if fno_model.TP_enabled:
         tp_rank = fno_model.tp_rank     # local rank in TP group
