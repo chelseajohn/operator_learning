@@ -5,60 +5,15 @@ import sys
 from pathlib import Path
 base_path = Path(__file__).resolve().parents[1]
 sys.path.append(str(base_path))
-import numpy as np
 import cupy as cp
 from energy import kinetic
 from initial_conditions import findsource
 import torch
 from utilities import torch_to_cp, cp_to_torch
-from operator_learning.data.pic_dataset import normalize_per_sample, normalize_per_sample_torch
 from cupyx.scipy.sparse.linalg import gmres, LinearOperator
 from torch.func import jvp
-from torch.autograd.functional import jacobian
 import matplotlib
 matplotlib.use('Agg')
-
-import matplotlib.pyplot as plt
-
-def accelerate(M: cp.ndarray, 
-               E: cp.ndarray,
-               wp: float, 
-               QM: float,
-               it: int,
-               dim: int):
-    """
-    Compute particle acceleration from grid electric field and store E at the current timestep.
-
-    Args:
-        M (cp.ndarray): Projection/interpolation matrix from grid to particle positions.
-        E (cp.ndarray): Electric field on the grid.
-        Eout (cp.ndarray): Array to store electric field at each timestep.
-        wp (float): Particle weights.
-        QM (float): Charge-to-mass ratio (q/m).
-        it (int): Current timestep index.
-        dim (int): dimension (1D/2D)
-
-    Returns:
-        a (cp.ndarray): Particle accelerations.
-        Eout (cp.ndarray): Updated electric field history.
-    """
-    if dim == 1:
-        Etemp = M * E
-        a = cp.transpose(Etemp) * QM / wp
-        Eout = Etemp.astype(cp.float32)
-    else:
-        Extemp = M * E[0].flatten()
-        Eytemp = M * E[1].flatten()
-        a1 = cp.transpose(Extemp) * QM / wp
-        a2 = cp.transpose(Eytemp) * QM / wp
-        #Eout[it,:,0] = Extemp.astype(cp.float32)
-        #Eout[it,:,1] = Eytemp.astype(cp.float32)
-        a = cp.array([a1, a2])
-        Eout = cp.zeros([2, a.shape[1]])
-        Eout[0,:] = Extemp.astype(cp.float32) 
-        Eout[1,:] = Eytemp.astype(cp.float32)
-    
-    return a, Eout
 
 
 def accelerateML(E: cp.ndarray, xp: cp.ndarray, L: float, testCase: str, wp: float, QM: float):
@@ -489,73 +444,6 @@ def newton_push_move_xv(model, xp, vp, DT,
 
     return x[None, :], v[None, :]
 
-def picard_push_move_xv(model, xp, vp, DT,
-                         QM, Q, N, L, dim,
-                         std, mean,
-                         tol=1e-8, max_iter=20,
-                         omega=1.0):
-
-    x = xp.copy()
-    v = vp.copy()
-
-    for k in range(max_iter):
-
-        # --- compute acceleration at current x ---
-        x = toPeriodicND(x, L, dim)
-        inputs = x[None, :, :].copy()
-        inputs[:, 0, :] = normalize_per_sample(inputs[:, 0, :])
-
-
-        E = model(inputs).squeeze()
-        E = E * std + mean
-        E = E * (Q * N)
-        E = E - (cp.sum(E) / N)
-
-        a = QM * E
-
-        # --- Picard updates (x-v system) ---
-        x_new = xp + DT * v
-        v_new = vp + DT * a
-
-        iterx_norm = cp.linalg.norm(x_new - x)
-        iterv_norm = cp.linalg.norm(v_new - v)
-        print(f"Picard iter {k}: ||vnew-v|| = {float(iterv_norm):.6e}")
-        # convergence check
-        if iterv_norm < tol:
-            break
-        
-        # damping
-        x = (1 - omega) * x + omega * x_new
-        v = (1 - omega) * v + omega * v_new
-
-
-    return x, v
-
-
-def toPeriodic(x: cp.ndarray, L: float, discrete: bool=False):
-    """
-    Apply periodic boundary conditions to particle positions.
-
-    Args:
-        x (cp.ndarray): Particle positions (or indices).
-        L (float): Domain length.
-        discrete (bool, optional): Treat positions as discrete indices if True.
-
-    Returns:
-        cp.ndarray: Particle positions wrapped into [0, L).
-    """
-    out = (x < 0)
-    x[out] = x[out] + L
-    if discrete:
-        out = (x > L - 1)
-    else:
-        out = (x >= L)
-    x[out] = x[out] - L
-    return x
-
 def toPeriodicND(x: cp.ndarray, L: float, dim :int=2):
-    x = cp.mod(x, cp.asarray(L)[:, None])
-    return x.reshape(-1)
-def toPeriodicND_old(x: cp.ndarray, L: float, dim :int=2):
     x = cp.mod(x, cp.asarray(L)[:, None])
     return x

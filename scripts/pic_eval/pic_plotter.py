@@ -8,19 +8,14 @@ import numpy as np
 import cupy as cp
 import torch
 import torch.distributed as dist
-import time
 from tqdm import tqdm
-import mpl_toolkits.mplot3d
-from scipy import sparse
-import matplotlib
 import matplotlib.pyplot as plt
 import h5py
-from initial_conditions import InvTransSampling, inv_trans_sampling_gpu
-from dynamics import toPeriodic, accelerate, accelerateML, move, push, push1, push2, newton_push_move_xv, picard_push_move_xv, toPeriodicND, toPeriodicND_old
+from initial_conditions import inv_trans_sampling_gpu
+from dynamics import accelerateML, move, push, push1, push2, newton_push_move_xv, toPeriodicND
 from field import field, fieldInFourier
-from interpolation import interpMatrix, interpolate, p2g_g2p_nostencil_arrays, scatterFourier, gatherFourier, set_nufft_eps
-from landau_decay import period, decayRate
-from energy import potential, kinetic
+from interpolation import p2g_g2p_nostencil_arrays, scatterFourier, gatherFourier, set_nufft_eps
+from energy import kinetic
 from operator_learning.data.pic_dataset import normalize_per_sample, normalize_per_sample_distributed
 from FourierKernels import specKernel, freeSpaceKernelsPIF, freeSpaceKernelsPIC
 import plot_diagnostics as PD
@@ -107,12 +102,12 @@ class PICVisualizer:
 
 
         # Barnes-Hut reference run (PEPC output, particles in the same order at every step).
-        # It provides the initial particles for the cyclotron case and whenever ref == 'bh',
+        # If given, it provides the initial particles (cyclotron, or whenever ref == 'bh'),
         # and the reference fields and trajectories for ref == 'bh'.
         self.bh_file = getattr(args, "bhFile", None)
-        self.use_bh_file = (self.testCase == 'cyclotron') or (self.ref == 'bh')
-        if self.use_bh_file and not self.bh_file:
-            raise ValueError("testCase 'cyclotron' and ref 'bh' need the Barnes-Hut reference file: set bhFile")
+        self.use_bh_file = (self.ref == 'bh') or (self.testCase == 'cyclotron' and bool(self.bh_file))
+        if self.ref == 'bh' and not self.bh_file:
+            raise ValueError("ref 'bh' needs the Barnes-Hut reference file: set bhFile")
 
         # The full set of initial particles is needed for the reference solver;
         # for prediction only, each rank samples just its own shard.
@@ -458,7 +453,7 @@ class PICVisualizer:
 
                 if(self.testCase != 'cyclotron'):
                     #Apply periodic BCs
-                    xp = toPeriodicND_old(x=xp, L=self.Ln, dim=self.dim)
+                    xp = toPeriodicND(x=xp, L=self.Ln, dim=self.dim)
 
                 # Acceleration
                 if ml_acc and model is not None:
@@ -713,151 +708,6 @@ class PICVisualizer:
 
         return xp, vp, wp, E, Ek, Ep, momentum, Exp, Eyp, Ezp, time_acc_mean
 
-    # ---------------------------
-    # Plotting methods
-    # ---------------------------
-    def phase_space(self, xp, vp, wp, ml_acc=False):
-        # Filter: only keep particles within velocity cutoff
-        mask = np.abs(vp) < 10 * self.VT
-        xp = xp[mask]
-        vp = vp[mask]
-
-        g1 = np.floor(xp / self.dx).astype(int)
-        g = np.array([g1 - 1, g1, g1 + 1])
-        g = toPeriodic(g, self.NG, True)
-
-        delta = xp % self.dx
-        fraz = np.array([
-            (1 - delta) ** 2 / 2,
-            1 - ((1 - delta) ** 2 / 2 + delta ** 2 / 2),
-            delta ** 2 / 2
-        ]) * wp
-
-        col = ((vp + 10 * self.VT) // (20 * self.VT / 128)).astype(int)
-
-        n_rows = 128       # velocity bins
-        n_cols = self.NG   # grid points
-
-        mat = (
-            sparse.csr_matrix((-fraz[0] * self.Q, (col, g[0])), shape=(n_rows, n_cols)) +
-            sparse.csr_matrix((-fraz[1] * self.Q, (col, g[1])), shape=(n_rows, n_cols)) +
-            sparse.csr_matrix((-fraz[2] * self.Q, (col, g[2])), shape=(n_rows, n_cols))
-        ).todense()
-
-        plt.figure(figsize=(7, 5))
-        if ml_acc:
-            filename = self._img_path("phase_spacePred")
-            plt.title("Phase Space Distribution (Pred)")
-        else:
-            filename = self._img_path("phase_spaceRef")
-            plt.title("Phase Space Distribution (Ref)")
-        plt.imshow(mat, vmin=0, vmax=np.max(mat), cmap='plasma', interpolation="nearest", aspect='auto')
-        plt.colorbar(label="Phase Space Density")
-        plt.xlabel("Grid Index")
-        plt.ylabel("Velocity Bin")
-        plt.tight_layout()
-        plt.savefig(f"{self.eval_dir}/{filename}", dpi=200)
-        plt.clf()
-        return filename
-
-    # ------------------------------------------------------------------
-    # Energy, conservation and field-energy plots now live in
-    # plot_diagnostics.py; these wrappers keep the old interface.
-    # ------------------------------------------------------------------
-    def _records(self, ref_kw, pred_kw):
-        meta = dict(ref=self.ref, nParticle=self.N, dim=self.dim, testCase=self.testCase,
-                    dt=self.DT, T=self.T, kc=float(self.k[0]), alpha=self.alpha,
-                    runId=self.args.runId)
-
-        def rec(kind, kw):
-            d = {k: v for k, v in kw.items() if v is not None and len(v) > 0}
-            if not d:
-                return None
-            d.update(meta, kind=kind)
-            return d
-        return rec("pred", pred_kw), rec("ref", ref_kw)
-
-    def energy(self, ERef=None, EPred=None, EkRef=None, EpRef=None, EkPred=None, EpPred=None):
-        pred, ref = self._records(dict(energy=ERef, Ek=EkRef, Ep=EpRef),
-                                  dict(energy=EPred, Ek=EkPred, Ep=EpPred))
-        return PD.plot_energy(pred, ref, f"{self.eval_dir}/{self._img_path('Energy')}")
-
-    def conservation_errors(self, ERef=None, EPred=None, pRef=None, pPred=None):
-        pred, ref = self._records(dict(energy=ERef, momentum=pRef),
-                                  dict(energy=EPred, momentum=pPred))
-        return PD.plot_conservation(pred, ref, f"{self.eval_dir}/{self._img_path('conservation_errors')}")
-
-    def landau_decay(self, Ex=None, ExPred=None, Ey=None, EyPred=None, Ez=None, EzPred=None, label='weakLandau'):
-        pred, ref = self._records(dict(Ex=Ex, Ey=Ey, Ez=Ez), dict(Ex=ExPred, Ey=EyPred, Ez=EzPred))
-        for d in (pred, ref):
-            if d is not None:
-                d["testCase"] = label
-        return PD.plot_field_energy(pred, ref, f"{self.eval_dir}/{self._img_path('landau_decay_rateRef')}")
-
-    def visualize_spatial_comparison(self, true_positions, predicted_positions, true_efield, predicted_efield, timestep, output_filename):
-        """
-        Creates a 2x2 grid of plots showing particle positions colored by E-field values.
-        Top row compares Ex (Predicted vs. True), Bottom row compares Ey.
-        Crucially, it uses a shared color scale for each row to allow direct comparison.
-        """
-        # Use a diverging colormap, which is great for fields (positive/negative values)
-        cmap = 'coolwarm'
-        marker_size = 1 # Use a small marker size for 100k points
-
-        # --- 1. Determine the shared color range for Ex and Ey ---
-        # For Ex, find the min/max across both predicted and true values
-        vmin_x = min(predicted_efield[0].min(), true_efield[0].min())
-        vmax_x = max(predicted_efield[0].max(), true_efield[0].max())
-
-        # For Ey, do the same
-        vmin_y = min(predicted_efield[1].min(), true_efield[1].min())
-        vmax_y = max(predicted_efield[1].max(), true_efield[1].max())
-
-        # --- 2. Create the 2x2 plot grid ---
-        fig, axes = plt.subplots(2, 2, figsize=(13, 12), dpi=150)
-        fig.suptitle(f'Spatial E-Field Comparison for Timestep {timestep}', fontsize=20)
-
-        # --- 3. Plot the Ex comparison (Top Row) ---
-        # Predicted Ex
-        sc00 = axes[0, 0].scatter(predicted_positions[0], predicted_positions[1], c=predicted_efield[0],
-                                cmap=cmap, vmin=vmin_x, vmax=vmax_x, s=marker_size, rasterized=True)
-        axes[0, 0].set_title('Predicted $E_x$', fontsize=14)
-
-        # True Ex
-        sc01 = axes[0, 1].scatter(true_positions[0], true_positions[1], c=true_efield[0],
-                                cmap=cmap, vmin=vmin_x, vmax=vmax_x, s=marker_size, rasterized=True)
-        axes[0, 1].set_title('Ground Truth $E_x$', fontsize=14)
-
-        # Add a single colorbar for the Ex row
-        fig.colorbar(sc01, ax=axes[0, :], label='$E_x$ Value', fraction=0.046, pad=0.04)
-
-        # --- 4. Plot the Ey comparison (Bottom Row) ---
-        # Predicted Ey
-        sc10 = axes[1, 0].scatter(predicted_positions[0], predicted_positions[1], c=predicted_efield[1],
-                                cmap=cmap, vmin=vmin_y, vmax=vmax_y, s=marker_size, rasterized=True)
-        axes[1, 0].set_title('Predicted $E_y$', fontsize=14)
-
-        # True Ey
-        sc11 = axes[1, 1].scatter(true_positions[0], true_positions[1], c=true_efield[1],
-                                cmap=cmap, vmin=vmin_y, vmax=vmax_y, s=marker_size, rasterized=True)
-        axes[1, 1].set_title('Ground Truth $E_y$', fontsize=14)
-
-        # Add a single colorbar for the Ey row
-        fig.colorbar(sc11, ax=axes[1, :], label='$E_y$ Value', fraction=0.046, pad=0.04)
-
-        # --- 5. Final plot adjustments ---
-        for ax_row in axes:
-            for ax in ax_row:
-                ax.set_xlabel('Particle X Position')
-                ax.set_ylabel('Particle Y Position')
-                ax.set_aspect('equal', adjustable='box') # Ensure correct spatial aspect ratio
-                ax.grid(True, linestyle='--', alpha=0.5)
-        filename = self._img_path(output_filename)
-        plt.tight_layout(rect=[0, 0, 1, 0.96])
-        plt.savefig(f'{self.eval_dir}/{filename}', dpi=200)
-        plt.close()
-
-
     def write_hdf5_step(
         self,
         filename,
@@ -950,106 +800,3 @@ class PICVisualizer:
                 for k, arr in extra_np.items():
                     f[k].resize(t + 1, axis=0)
                     f[k][t] = arr
-
-    def visualize_Efield(self, positions, efield, timestep, output_filename):
-        """
-        Creates a 2x2 grid of plots showing particle positions colored by E-field values.
-        Top row compares Ex (Predicted vs. True), Bottom row compares Ey.
-        Crucially, it uses a shared color scale for each row to allow direct comparison.
-        """
-        # Use a diverging colormap, which is great for fields (positive/negative values)
-        cmap = 'coolwarm'
-        marker_size = 1 # Use a small marker size for 100k points
-
-        # --- 1. Determine the shared color range for Ex and Ey ---
-        # For Ex, find the min/max across both predicted and true values
-        vmin_x = efield[0].min()
-        vmax_x = efield[0].max()
-
-        # For Ey, do the same
-        vmin_y = efield[1].min()
-        vmax_y = efield[1].max()
-
-        # --- 2. Create the 2x2 plot grid ---
-        fig, axes = plt.subplots(1, 2, figsize=(12, 6), dpi=150)
-
-        # --- 3. Plot the Ex comparison (Top Row) ---
-        # Predicted Ex
-        sc00 = axes[0].scatter(positions[0], positions[1], c=efield[0],
-                                   cmap=cmap, vmin=vmin_x, vmax=vmax_x, s=marker_size, rasterized=True)
-        axes[0].set_title('$E_x$', fontsize=14)
-
-        # Add a single colorbar for the Ex row
-        fig.colorbar(sc00, ax=axes[0], label='$E_x$ Value', fraction=0.046, pad=0.04)
-
-        # --- 4. Plot the Ey comparison (Bottom Row) ---
-        # Predicted Ey
-        sc01 = axes[1].scatter(positions[0], positions[1], c=efield[1],
-                                   cmap=cmap, vmin=vmin_y, vmax=vmax_y, s=marker_size, rasterized=True)
-        axes[1].set_title('$E_y$', fontsize=14)
-
-        # Add a single colorbar for the Ey row
-        fig.colorbar(sc01, ax=axes[1], label='$E_y$ Value', fraction=0.046, pad=0.04)
-
-        # --- 5. Final plot adjustments ---
-        for ax in axes:
-            ax.set_xlabel('Particle X Position')
-            ax.set_ylabel('Particle Y Position')
-            ax.set_aspect('equal', adjustable='box') # Ensure correct spatial aspect ratio
-            ax.grid(True, linestyle='--', alpha=0.5)
-
-        filename = self._img_path(output_filename)
-        plt.tight_layout(rect=[0, 0, 1, 0.96])
-        plt.savefig(f'{self.eval_dir}/{filename}', dpi=200)
-        plt.close()
-
-    def field2D(self, field, NG, output_filename):
-        if isinstance(NG, int):
-            NG=[NG,NG]
-        x = np.linspace(0, NG[0]-1, NG[0]).astype(int).tolist()
-        y = np.linspace(0, NG[0]-1, NG[0]).astype(int).tolist()
-        x, y = np.meshgrid(x, y)
-        fig, ax = plt.subplots(figsize=(6,5))
-        pcm = ax.pcolormesh(x, y, field, shading='auto', cmap='viridis')
-        fig.colorbar(pcm, ax=ax, label='Charge density')
-        ax.set_xlabel('x')
-        ax.set_ylabel('y')
-        ax.set_aspect('equal')
-        filename = self._img_path(output_filename)
-        plt.savefig(f'{self.eval_dir}/{filename}', dpi=200)
-        plt.close()
-
-    def field2D_histogram(self, xp, NG, output_filename):
-
-        xlim_val = float(max(np.abs(xp[0,:]).max(), np.abs(xp[1,:]).max())) * 1.3
-
-        NBINS_D  = NG
-        rng_xy   = [[-xlim_val, xlim_val], [-xlim_val, xlim_val]]
-        hist0, _, _ = np.histogram2d(xp[0,:], xp[1,:], bins=NBINS_D, range=rng_xy)
-        rho_vmax = max(float(hist0.max()), 1.0)
-        rho_norm = matplotlib.colors.LogNorm(vmin=1, vmax=rho_vmax)
-        fig, ax = plt.subplots(figsize=(6,5))
-        im_rho = ax.imshow(
-        hist0.T, origin='lower',
-        extent=[-xlim_val, xlim_val, -xlim_val, xlim_val],
-        cmap='inferno', norm=rho_norm,
-        aspect='equal', interpolation='nearest',
-        )
-        ax.set_title(r'$\rho(x,\,y)$  density', fontsize=11)
-        ax.set_xlabel(r'$x\;[c/\omega_{pe}]$', fontsize=9)
-        ax.set_ylabel(r'$y\;[c/\omega_{pe}]$', fontsize=9)
-        ax.tick_params(labelsize=8)
-        ax.grid(alpha=0.15, color='white')
-        cbar_rho = fig.colorbar(im_rho, ax=ax, fraction=0.046, pad=0.04)
-        cbar_rho.set_label('counts / bin  (log)', fontsize=8)
-        cbar_rho.ax.tick_params(labelsize=7)
-        filename = self._img_path(output_filename)
-        fig.savefig(f'{self.eval_dir}/{filename}', dpi=200)
-        plt.close()
-
-    def instability(self, Ex = None, ExPred = None, Ey = None, EyPred = None, Ez = None, EzPred = None, label='tsi'):
-        pred, ref = self._records(dict(Ex=Ex, Ey=Ey, Ez=Ez), dict(Ex=ExPred, Ey=EyPred, Ez=EzPred))
-        for d in (pred, ref):
-            if d is not None:
-                d["testCase"] = label
-        return PD.plot_field_energy(pred, ref, f"{self.eval_dir}/{self._img_path('growth_rate')}")

@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 base_path = Path(__file__).resolve().parents[1]
 sys.path.append(str(base_path))
-import numpy as np
 import cupy as cp
 
 def kinetic(vp: cp.ndarray, Q: float, QM: float = -1, wp: float = 1, dim: int = 1) -> float:
@@ -23,25 +22,3 @@ def kinetic(vp: cp.ndarray, Q: float, QM: float = -1, wp: float = 1, dim: int = 
         float: Total kinetic energy of the system.
     """
     return cp.sum((Q / QM) * (vp ** 2)) * 0.5
-
-def potential(rho: np.ndarray, phi: np.ndarray, dx: np.ndarray, dim:int = 1) -> float:
-    """
-    Compute the total potential energy of the system.
-
-    Args:
-        rho (np.ndarray): Charge density at grid points.
-        phi (np.ndarray): Electrostatic potential at grid points.
-        dx (np.ndarray): Grid spacing.
-        dim (int): Dimension
-
-    Returns:
-        float: Total potential energy.
-    """
-    if dim == 1:
-        return np.sum(rho * phi * dx[0] / 2)
-    else:
-        return np.sum(rho * phi * dx[0] * dx[1] / 2)
-
-
-
-

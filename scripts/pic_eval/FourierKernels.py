@@ -1,6 +1,5 @@
 import cupy as cp
 import cupyx.scipy.special as sp
-from scipy import special
 
 
 def specKernel(NG, L, dx, dim, order=2):
@@ -28,20 +27,6 @@ def specKernel(NG, L, dx, dim, order=2):
         return SHat0[:, None, None] * SHat1[None, :, None] * SHat2[None, None, :]
 
     
-def circleKernel(NG, L, order=2):
-    r = cp.min(L / NG)
-    Ja = cp.arange(0, NG[0] // 2)
-    Jb = Ja[:0:-1]
-    J = (cp.append(cp.append(Ja, [- NG[0] // 2]), - Jb) * 2 * cp.pi / L[0]) ** 2 * cp.ones([NG[1], 1])
-    Ka = cp.arange(0, NG[1] // 2)
-    Kb = Ka[:0:-1]
-    K = (cp.append(cp.append(Ka, [- NG[1] // 2]), - Kb) * 2 * cp.pi / L[1]) ** 2 * cp.ones([NG[0], 1])
-    Kabsolute = cp.transpose(cp.sqrt(J + cp.transpose(K)))
-    Kabsolute[0,0] = 1  # avoid 0 on denominator
-    SHat = (2 * special.j1(r * Kabsolute) / (r * Kabsolute)) ** order
-    SHat[0, 0] = 1
-    return SHat
-
 def freeSpaceKernelsPIF(NG, L):
     # Prepare for convolution kernel:
     extension = 4

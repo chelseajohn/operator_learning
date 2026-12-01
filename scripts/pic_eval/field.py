@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 base_path = Path(__file__).resolve().parents[1]
 sys.path.append(str(base_path))
-import numpy as np
 import cupy as cp
 
 def fieldInFourier(rhoHat, L, dim, testCase, ref, J, T1, Q=None, T2=None):

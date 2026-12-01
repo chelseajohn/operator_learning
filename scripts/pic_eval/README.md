@@ -52,7 +52,7 @@ The random seed is fixed in `eval.py`, so runs are reproducible.
 | `dynamics.py` | pushers (leapfrog, Boris), implicit Newton-Krylov and Picard integrators |
 | `field.py`, `FourierKernels.py`, `interpolation.py` | PIC and PIF field solvers (periodic and free-space), shape functions, scatter/gather |
 | `initial_conditions.py` | sampling of the initial distributions |
-| `energy.py`, `landau_decay.py`, `utilities.py` | energies, decay rates, CuPy-Torch conversion |
+| `energy.py`, `utilities.py` | kinetic energy, CuPy-Torch conversion |
 
 ## Training
 
