@@ -2,7 +2,6 @@ import torch
 from torch.utils.data import  DataLoader, random_split, Subset
 from torch.utils.data.distributed import DistributedSampler
 from collections import defaultdict
-from operator_learning.data.hdf5_dataset import RBCDataset, DomainDataset
 from operator_learning.data.pic_dataset import PICDataset
 from operator_learning.utils.communication import get_world_size, get_rank
 from operator_learning.utils.misc import print_rank0
@@ -47,39 +46,15 @@ def variable_tensor_collate_fn(batch):
 def getDataLoaders(dataFile,
                    trainRatio=0.8, 
                    batchSize=20,
-                   seed=None, 
-                   sampling_mode=None,
-                   pad_to_fullGrid=False,
-                   use_fixedPatch_startIdx=False,
-                   nPatch_per_sample=1,
-                   use_minLimit=False,
-                   padding=[0,0,0,0], 
-                   add_fullGrid=False, # to include full grid with domain grids
+                   seed=None,
                    dp_size=1,tp_size=1, 
                    tp_rank=0,
                    **kwargs):
 
-    if sampling_mode is not None:
-        dataset = DomainDataset(dataFile,
-                                sampling_mode,
-                                pad_to_fullGrid, 
-                                use_fixedPatch_startIdx,
-                                nPatch_per_sample,
-                                use_minLimit,
-                                padding, 
-                                **kwargs)
-        
-        if add_fullGrid:
-            dataset.slices.append((dataset.nX, dataset.nY))
-            dataset.nPatch_per_sample = len(dataset.slices)
-            if use_fixedPatch_startIdx and not sampling_mode == 'ordered':
-                dataset.patch_startIdx.append((0,0))
-    else:
-        if kwargs.get('dataClass') == 'pic':
-            dataset = PICDataset(dataFile, tp_rank=tp_rank, tp_size=tp_size, **kwargs)
-        else:
-            dataset = RBCDataset(dataFile, **kwargs)
 
+    if kwargs.get('dataClass') == 'pic':
+        dataset = PICDataset(dataFile, tp_rank=tp_rank, tp_size=tp_size, **kwargs)
+   
     if kwargs.get('datasetOnly', False):
         return dataset
 
@@ -87,15 +62,9 @@ def getDataLoaders(dataFile,
     gas = kwargs.get('accum_steps', 1)
     dataset.printInfos()
     
-    if (sampling_mode == 'random' and not pad_to_fullGrid) or \
-       ((sampling_mode in ['fixed', 'ordered']) and (add_fullGrid or padding != [0,0,0,0])):
-        nBatches = len(dataset)*dataset.nPatch_per_sample
-        collate_fn = variable_tensor_collate_fn
-        num_workers = 0
-    else:
-        nBatches = len(dataset)
-        collate_fn = None
-        num_workers = 1
+    nBatches = len(dataset)
+    collate_fn = None
+    num_workers = kwargs.get('num_workers', 1)
 
     trainSize = int(trainRatio*nBatches)
     valSize = nBatches - trainSize
@@ -120,15 +89,12 @@ def getDataLoaders(dataFile,
         train_sampler = None
         val_sampler = None
 
-    if (sampling_mode == 'random' and not pad_to_fullGrid) or \
-       ((sampling_mode in ['fixed', 'ordered']) and (add_fullGrid or padding != [0,0,0,0])):
-        train_batchSize = len(trainSet)
-        valid_batchSize = len(valSet)
-    else:
-        train_batchSize = local_batchSize
-        valid_batchSize = val_batchSize  if val_batchSize is not None else local_batchSize 
+ 
+    train_batchSize = local_batchSize
+    valid_batchSize = val_batchSize  if val_batchSize is not None else local_batchSize 
 
-    print_rank0(f'Using GlobalBatchSize: {batchSize}, Gradient accumulation steps: {gas}, train localBatchSize: {train_batchSize}, validation localBatchSize: {valid_batchSize}')
+    print_rank0(f'Using GlobalBatchSize: {batchSize}, Gradient accumulation steps: {gas}, \
+             train localBatchSize: {train_batchSize}, validation localBatchSize: {valid_batchSize}')
     trainLoader = DataLoader(trainSet, batch_size=train_batchSize, sampler=train_sampler, shuffle=(train_sampler is None), 
                              num_workers=num_workers, persistent_workers=True, collate_fn=collate_fn, pin_memory=True)
     valLoader = DataLoader(valSet, batch_size=valid_batchSize, sampler=val_sampler, shuffle=False, 

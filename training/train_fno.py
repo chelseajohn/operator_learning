@@ -190,24 +190,21 @@ class FourierNeuralOperator:
         self.xStep = self.data_config.pop("xStep", 1)
         self.yStep = self.data_config.pop("yStep", 1)
         self.zStep = self.data_config.pop("zStep", 1)
-        self.data_config.pop("outType", 'solution')
-        self.data_config.pop("outScaling", 1.0)
-        self.use_domain_sampling = True if self.data_config['sampling_mode'] is not None else False  # only for RBC 2D
         self.dataClass = data['dataClass']
         self.accum_steps = self.data_config.pop("gas", 1)
 
 
-        # sample RBC: [batchSize, channel, nX, nY, (nZ)], sample PIC: [batchSize, channel, dim]
+        # sample PIC: [batchSize, channel, dim]
         self.trainLoader, self.valLoader, self.dataset, self.train_sampler, self.val_sampler = getDataLoaders(
                                                                         **self.data_config,
                                                                          kX=model['kX'], kY=model['kY'], 
                                                                          kZ=model['kZ'], dp_size=self.effective_dp_size,
                                                                          tp_size=self.tp_size, tp_rank=self.shard_idx,
-                                                                         accum_steps=self.accum_steps
+                                                                         accum_steps=self.accum_steps, num_workers=4,
                                                                         )
-        print_rank0(f"Using gradient accumulation in steps of {self.accum_steps} with local batchsize {self.trainLoader.batch_size}")
-        self.outType = self.dataset.outType
-        self.outScaling = self.dataset.outScaling
+        print_rank0(f"Using gradient accumulation in steps of {self.accum_steps} with \
+                    local batchsize {self.trainLoader.batch_size}")
+
 
         # Loss
         if loss is None:    # Use default settings
@@ -224,13 +221,7 @@ class FourierNeuralOperator:
         self.lossFunction = loss_class(**self.loss_config, device=self.device)
 
         # Loss tracking
-        if self.dataClass == 'rbc':
-            self.losses = {
-                "model": {"valid": -1, "train": -1},
-                "id": {"valid": self.idLoss("valid"), "train": self.idLoss("train")},
-            }
-        else:
-            self.losses = {
+        self.losses = {
                 "model": {"valid": -1, "train": -1}
             }
 
@@ -300,32 +291,6 @@ class FourierNeuralOperator:
         else:
             raise ValueError(f"LR scheduler {scheduler} not implemented yet")
 
-    def idLoss(self, dataset_type="valid"):  # Relevant only for RBC problem
-        loader = self.valLoader if dataset_type == "valid" else self.trainLoader
-        total_loss = 0.0
-        nBatches = len(loader)
-        data_iter = iter(loader)
-
-        if self.use_domain_sampling and not self.data_config['pad_to_fullGrid']:
-            # [nBatches=nPatch_per_sample, batchSize=nSamples/nBatches, channel, nX, ny]
-            inp_list, out_list = next(data_iter)
-            nBatches = len(inp_list)
-
-        with torch.no_grad():
-            for iBatch in range(nBatches):
-                if self.use_domain_sampling and not self.data_config['pad_to_fullGrid']:
-                    inputs, outputs = (inp_list[iBatch], out_list[iBatch])
-                else:
-                    inputs, outputs = next(data_iter)
-                if self.outType == "solution":
-                    loss = self.lossFunction(inputs, outputs)
-                elif self.outType == "update":
-                    loss = self.lossFunction(torch.zeros_like(inputs), outputs)
-                else:
-                    raise ValueError(f"Invalid outType: {self.outType}")
-                total_loss += loss.item()
-
-        return total_loss / nBatches
 
     # -------------------------------------------------------------------------
     # Training methods
@@ -351,46 +316,32 @@ class FourierNeuralOperator:
         data_iter = iter(self.trainLoader)
         total_loss = 0.0
         gradsEpoch = 0.0
-        if self.dataClass == 'rbc':
-            idLoss = self.losses['id']['train']
-        else:
-            idLoss = 0.0    # not relevant for PIC
-
-        if self.use_domain_sampling and not self.data_config['pad_to_fullGrid']:  # only for RBC2D
-            # [nBatches=nPatch_per_sample, batchSize=nSamples/nBatches, channel, nX, ny]
-            inp_list, out_list = next(data_iter)
-            nBatches = len(inp_list)
+       
         
         start_epoch_time = time.perf_counter()
         optimizer.zero_grad()
         for iBatch in range(nBatches):
             # Batch
             with torch.autocast(device_type=self.autocast_device_type, dtype=torch.float16, enabled=self.use_amp):
-                if self.use_domain_sampling and not self.data_config['pad_to_fullGrid']:
-                    data = (inp_list[iBatch], out_list[iBatch])
-                else:
-                    data = next(data_iter)
+                data = next(data_iter)
                    
-                if self.dataClass == 'pic':
-                    #data[0] and data[1] already contain this rank's particle shard
-                    #(slicing in PICDataset.sample())
-                    # per sample normalised to (0,1)
-                    inp = data[0].to(self.device)
-                    ref = data[1].to(self.device)
-                    # dim = inp.shape[1]
-                    # pos_min = torch.amin(inp, dim=(0,2))
-                    # pos_max = torch.amax(inp, dim=(0,2))
-                    # if self.TP_enabled:
-                    #     tp_group = self.tp_mesh.get_group()
-                    #     dist.all_reduce(pos_min, op=dist.ReduceOp.MIN, group=tp_group)
-                    #     dist.all_reduce(pos_max, op=dist.ReduceOp.MAX, group=tp_group)
-                    #     print(f'[Rank {self.rank}]: start_idx={start}, end_idx={end}')
-                    # x_pos_min, x_pos_max = pos_min[0], pos_max[0]
-                    # y_pos_min, y_pos_max = (pos_min[1], pos_max[1]) if dim > 1 else (None, None)
-                    # z_pos_min, z_pos_max = (pos_min[2], pos_max[2]) if dim > 2 else (None, None)
-                else:
-                    inp = data[0][..., ::self.xStep, ::self.yStep].to(self.device)
-                    ref = data[1][..., ::self.xStep, ::self.yStep].to(self.device)
+                #data[0] and data[1] already contain this rank's particle shard
+                #(slicing in PICDataset.sample())
+                # per sample normalised to (0,1)
+                inp = data[0].to(self.device)
+                ref = data[1].to(self.device)
+                # dim = inp.shape[1]
+                # pos_min = torch.amin(inp, dim=(0,2))
+                # pos_max = torch.amax(inp, dim=(0,2))
+                # if self.TP_enabled:
+                #     tp_group = self.tp_mesh.get_group()
+                #     dist.all_reduce(pos_min, op=dist.ReduceOp.MIN, group=tp_group)
+                #     dist.all_reduce(pos_max, op=dist.ReduceOp.MAX, group=tp_group)
+                #     print(f'[Rank {self.rank}]: start_idx={start}, end_idx={end}')
+                # x_pos_min, x_pos_max = pos_min[0], pos_max[0]
+                # y_pos_min, y_pos_max = (pos_min[1], pos_max[1]) if dim > 1 else (None, None)
+                # z_pos_min, z_pos_max = (pos_min[2], pos_max[2]) if dim > 2 else (None, None)
+
 
                 if self.benchmark and iBatch == 0:
                     forward_flops, backward_flops, total_flops = count_flops(
@@ -523,11 +474,8 @@ class FourierNeuralOperator:
         train_loss = avg_loss.item()  # loss per gpu
         self.losses["model"]["train"] = train_loss
         self.gradientNormEpoch = gradsEpoch / nBatches
-        if self.dataClass == 'pic':
-            print_rank0(f"Train Epoch {self.epochs}: AvgLoss={train_loss:.4e} -- lr: {optimizer.param_groups[0]['lr']}\n")
-        else:
-            print_rank0(f"Train Epoch {self.epochs}: AvgLoss={train_loss:.4e} (id: {idLoss:>7f}) -- lr: {optimizer.param_groups[0]['lr']}\n")
-
+        print_rank0(f"Train Epoch {self.epochs}: AvgLoss={train_loss:.4e} -- lr: {optimizer.param_groups[0]['lr']}\n")
+       
         if self.benchmark:
             print_rank0(f"CUDA Memory for Fwd Pass - Allocated per Epoch: {mean(fwd_peak_mem):.2f} MB")
             print_rank0(f"CUDA Memory for Fwd Pass - Reserved per Epoch: {mean(fwd_reserv_mem):.2f} MB")
@@ -552,49 +500,31 @@ class FourierNeuralOperator:
         nBatches = len(self.valLoader)
         total_loss = 0.0
         relative_error = 0.0
-        #median_error = torch.zeros(len(self.valLoader.dataset))
+        # median_error = torch.zeros(len(self.valLoader.dataset))
         local_errors = torch.zeros(nBatches)
         data_iter = iter(self.valLoader)
-
-        if self.dataClass == 'rbc':
-           idLoss = self.losses['id']['valid']
-        else:
-            idLoss = 0.0 # not relevant
-
-        if self.use_domain_sampling and not self.data_config['pad_to_fullGrid']:  # only for RBC2D
-            # [nBatches=nPatch_per_sample, batchSize=nSamples/nBatches, channel, nX, ny]
-            inp_list, out_list = next(data_iter)
-            nBatches = len(inp_list)
 
         with torch.no_grad():
             for iBatch in range(nBatches):
                 if self.enable_profile:
                     nvtx.range_push("forward+loss")
 
-                if self.use_domain_sampling and not self.data_config['pad_to_fullGrid']:
-                    data = (inp_list[iBatch], out_list[iBatch])
-                else:
-                    data = next(data_iter)
-                    
-                if self.dataClass == 'pic':
-                    # sharding particles across tp ranks
-                    inp = data[0].to(self.device)
-                    ref = data[1].to(self.device)
-                    # dim = inp.shape[1]
-                    # pos_min = torch.amin(inp, dim=(0,2))
-                    # pos_max = torch.amax(inp, dim=(0,2))
-                    # if self.TP_enabled:
-                    #     tp_group = self.tp_mesh.get_group()
-                    #     dist.all_reduce(pos_min, op=dist.ReduceOp.MIN, group=tp_group)
-                    #     dist.all_reduce(pos_max, op=dist.ReduceOp.MAX, group=tp_group)
-                    #     print(f'[Rank {self.rank}]: start_idx={start}, end_idx={end}')
-                    # x_pos_min, x_pos_max = pos_min[0], pos_max[0]
-                    # y_pos_min, y_pos_max = (pos_min[1], pos_max[1]) if dim > 1 else (None, None)
-                    # z_pos_min, z_pos_max = (pos_min[2], pos_max[2]) if dim > 2 else (None, None)
-                else:
-                    inp = data[0][..., ::self.xStep, ::self.yStep].to(self.device)
-                    ref = data[1][..., ::self.xStep, ::self.yStep].to(self.device)
-
+                data = next(data_iter)
+                # sharding particles across tp ranks
+                inp = data[0].to(self.device)
+                ref = data[1].to(self.device)
+                # dim = inp.shape[1]
+                # pos_min = torch.amin(inp, dim=(0,2))
+                # pos_max = torch.amax(inp, dim=(0,2))
+                # if self.TP_enabled:
+                #     tp_group = self.tp_mesh.get_group()
+                #     dist.all_reduce(pos_min, op=dist.ReduceOp.MIN, group=tp_group)
+                #     dist.all_reduce(pos_max, op=dist.ReduceOp.MAX, group=tp_group)
+                #     print(f'[Rank {self.rank}]: start_idx={start}, end_idx={end}')
+                # x_pos_min, x_pos_max = pos_min[0], pos_max[0]
+                # y_pos_min, y_pos_max = (pos_min[1], pos_max[1]) if dim > 1 else (None, None)
+                # z_pos_min, z_pos_max = (pos_min[2], pos_max[2]) if dim > 2 else (None, None)
+ 
                 pred = model(inp)
                 local_loss = self.lossFunction(pred,ref)
                 error_nr = torch.mean(torch.abs(ref.flatten(start_dim=1) - pred.flatten(start_dim=1)))
@@ -662,10 +592,8 @@ class FourierNeuralOperator:
         val_loss = avg_loss.item() # loss per gpu
         val_error = relative_error.item()
         self.losses["model"]["valid"] = val_loss
-        if self.dataClass == 'pic':
-            print_rank0(f"Validation Epoch {self.epochs}: AvgLoss={val_loss:.4e} TestError={val_error:.2f}% MedianTestError={median_error:.4f}\n")
-        else:
-            print_rank0(f"Validation Epoch {self.epochs}: AvgLoss={val_loss:.4e} (id: {idLoss:>7f})\n")
+        print_rank0(f"Validation Epoch {self.epochs}: AvgLoss={val_loss:.4e} TestError={val_error:.2f}% MedianTestError={median_error:.4f}\n")
+
 
     def learn(self, nEpoch, save_interval=100):
         self.epochs += 1
@@ -815,11 +743,6 @@ class FourierNeuralOperator:
                 "Train": self.losses["model"]["train"],
                 "Valid": self.losses["model"]["valid"]
             }, self.epochs)
-            if self.dataClass == 'rbc':
-                self.writer.add_scalars('IdLoss',{
-                    "Train_id": self.losses["id"]["train"],
-                    "Valid_id": self.losses["id"]["valid"]
-                }, self.epochs)
             self.writer.add_scalar("Gradients/NormEpoch", self.gradientNormEpoch, self.epochs)
             self.writer.flush()
 
@@ -834,17 +757,8 @@ class FourierNeuralOperator:
                     "tComp": self.tCompEpoch
                 }
 
-                if self.dataClass == "rbc":
-                    if self.epochs == 1:
-                        f.write("Epochs\t\tTrainLoss\t\tValidLoss\t\tTrainIdLoss\t\tValidIdLoss\t\tGradNorm\t\tComputeTime\n")
-                    line = "{epochs}\t{train:1.18f}\t{valid:1.18f}\t{train_id:1.18f}\t{valid_id:1.18f}\t{gradNorm:1.18f}\t{tComp}\n"
-                    format_dict.update({
-                        "train_id": self.losses["id"]["train"],
-                        "valid_id": self.losses["id"]["valid"]
-                    })
-                else:
-                    if self.epochs == 1:
-                        f.write("Epochs\t\tTrainLoss\t\tValidLoss\t\tGradNorm\t\tComputeTime\n")
+                if self.epochs == 1:
+                    f.write("Epochs\t\tTrainLoss\t\tValidLoss\t\tGradNorm\t\tComputeTime\n")
 
                 f.write(line.format(**format_dict))
 
@@ -853,8 +767,6 @@ class FourierNeuralOperator:
         checkpoint = {
             "model": self.modelConfig,
             "model_state_dict": self.model.state_dict(),
-            "outType": self.outType,
-            "outScaling": self.outScaling,
             "epochs": self.epochs,
             "losses": self.losses["model"],
             "optim": self.optim,
@@ -878,12 +790,12 @@ class FourierNeuralOperator:
         if self.DDP_enabled:
             if self.rank == 0:
                 full_checkpoint = torch.load(path, map_location=map_location, weights_only=False)
-                if modelOnly: # the checkpoint has parameters used in inference in model_state_dict, and the optimizer state in optimizer_state_dict is never used during inference
+                 # checkpoint has parameters used in inference in model_state_dict, 
+                 # and the optimizer state in optimizer_state_dict is never used during inference
+                if modelOnly:
                     checkpoint = {
                         'model': full_checkpoint['model'],
                         'model_state_dict': full_checkpoint['model_state_dict'],
-                        'outType': full_checkpoint['outType'],
-                        'outScaling': full_checkpoint['outScaling'],
                         'epochs': full_checkpoint.get('epochs'),
                         'losses': full_checkpoint.get('losses'),
                     }
@@ -931,8 +843,6 @@ class FourierNeuralOperator:
 
         self.setupModel(checkpoint['model'])
         self.model.load_state_dict(new_state_dict)
-        self.outType = checkpoint["outType"]
-        self.outScaling = checkpoint["outScaling"]
         self.epochs = checkpoint.get("epochs")
 
         try:
@@ -976,15 +886,12 @@ class FourierNeuralOperator:
             inpt = torch.tensor(u0, device=self.device, dtype=torch.get_default_dtype())
         else:
             import cupy as cp
-            inpt = torch.from_dlpack(u0.toDlpack()).to(dtype=self.model_dtype) # This uses DLpack, zero-copy, instead of using torch.tensor() 
-                                                                                    # which on a CuPy array calls .get(), so its GPU to CPU back to GPU
+            # This uses DLpack, zero-copy, instead of using torch.tensor() 
+            inpt = torch.from_dlpack(u0.toDlpack()).to(dtype=self.model_dtype) 
 
         with torch.no_grad():
             for _ in range(nEval):
                 outp = model(inpt)
-                if self.outType == "update":
-                    outp /= self.outScaling
-                    outp += inpt
                 inpt = outp
 
         
@@ -997,5 +904,4 @@ class FourierNeuralOperator:
     def field(self, x_t):
         self.model.eval()
         return self.model(x_t[None, None, :]).squeeze()
-        #return x_t
-        #return self.model(x_t).squeeze()
+

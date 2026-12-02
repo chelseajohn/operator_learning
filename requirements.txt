@@ -4,7 +4,6 @@ configmypy==0.2.0
 coverage==7.16.0
 cufinufft==2.5.1
 cupy==13.6.0
-dedalus==3.0.5
 finufft==2.5.1
 h5py==3.14.0
 huggingface_hub==1.30.0

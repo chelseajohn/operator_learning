@@ -8,8 +8,6 @@ sample:
 
 data:
   dataClass: pic
-  outType: solution
-  outScaling: 1
   space_dim: 1
   xStep: 1
   yStep: 1
@@ -19,7 +17,6 @@ data:
   trainRatio: 0.8
   batchSize: 20        # Train Global Batch size
   val_batchSize: 1     # validation local Batch size 
-  sampling_mode: None  # [fixed, ordered, random]
   gas: 1               # gradient accumulation steps
  
 model:
