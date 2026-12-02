@@ -1,8 +1,10 @@
 # Regression tests
 
-GPU regression tests of the PIC evaluation (`scripts/pic_eval`) and of training: eight evaluation
-cases in 1D, 2D and 3D and a short training run, compared with a stored baseline and with physics
-bounds. Every PR that changes the code should pass them; tick the box in the PR template.
+GPU regression tests of the PIC evaluation ([scripts/pic_eval](../../scripts/pic_eval)) and of 
+training: eight evaluation cases in 1D, 2D and 3D and a short training run, 
+compared with a stored baseline and with physics bounds. 
+
+Every PR that changes the code should pass them; tick the box in the PR template.
 
 The tests run on any machine with one NVIDIA GPU. The baseline and the settings below were made and
 tested on JURECA-DC (A100, Stages/2026); on other systems see [Other systems](#other-systems).
@@ -10,55 +12,62 @@ tested on JURECA-DC (A100, Stages/2026); on other systems see [Other systems](#o
 ## Requirements
 
 - One NVIDIA GPU (TF32 is switched off in the tests; an A100 runs all cases in about 5 minutes).
-- The Python environment of the code (`requirements.txt`, PyTorch and CuPy for the CUDA version
-  of the machine); on JURECA-DC: `env/setup_jureca.sh` (see `env/README.md`).
-- Internet once, to download the test data (about 2 GB) from Hugging Face:
-  [NEOPIC-framework/neopic-regression](https://huggingface.co/datasets/NEOPIC-framework/neopic-regression).
+- The Python environment as mentioned in [Base Environment](../../README.md#-base-environment); on JURECA-DC see [env/README.md](../../env/README.md#jureca-dc-tested-setup).
+- Test data (about 2 GB) from Hugging Face:[NEOPIC-framework/neopic-regression](https://huggingface.co/datasets/NEOPIC-framework/neopic-regression).
 
-## Quick start (JURECA-DC)
+## Run
 
-Once: clone the repository and set up the environment (see `env/README.md`). Members of the
-hai_1341 project can use the shared venv (the default of `env/setup_jureca.sh`); others create
-their own on a login node and set `NEOPIC_VENV` to it in every shell:
+### Environment 
+
+Clone the repository and set up the environment (see [env/README.md](../../env/README.md)).
+Members of the `hai_1341` project can use the shared venv (the default of `env/setup_jureca.sh`).
+
+other users create their own environment and set it as `NEOPIC_VENV` or on `JURECA_DC` do:
 
 ```bash
 bash env/create_venv.sh <venv path>
 export NEOPIC_VENV=<venv path>
 ```
 
-Then, for every PR (or whenever you want to check your code), on a login node from the repository
+### Tests
+
+- With SLURM (`sbatch` available), the job is submitted with the SBATCH variables for 
+  the JURECA-DC by default. Change the SBATCH variables as required with
+  `SBATCH_ACCOUNT`, `SBATCH_PARTITION` and `SBATCH_TIMELIMIT`.
+  The output log is written to `<out dir>.log`.
+- To test on machine without SLURM use `--local` and will print to the terminal.
+
+For every PR (or whenever you want to check your code), on a login node from the repository
 root:
 
 ```bash
 SBATCH_ACCOUNT=<account> tests/regression/run.sh <data dir> <out dir>
 ```
 
-and look at the end of `<out dir>.log`: `ALL PASSED`, or the list of failed checks. Put
-`<data dir>` in the project space, not in `$HOME`; it is downloaded the first time and reused
-afterwards.
+To run the regression tests with user environment instead of loading the default [JURECA-DC setup](../tests/regression/README.md#other-systems):
 
-## Run
+```bash
+export NEOPIC_VENV=<venv path>
+export NEOPIC_ENV_TAG=<version tag>
+SBATCH_ACCOUNT=<account> ENVSCRIPT=none tests/regression/run.sh <data dir> <out dir>
+``` 
+
+and look at the end of `<out dir>.log`: `ALL PASSED`, or the list of failed checks.
+
+To run on system without SLURM do:
 
 ```bash
 tests/regression/run.sh [--local] <data dir> <out dir> [case ...]
 ```
 
-From the repository root. If `<data dir>` does not hold the test data yet, `run.sh` first downloads
-it (`fetch_data.py`, pinned revision). Then:
+If `<data dir>` does not hold the test data yet, [run.sh](run.sh) first downloads it using [fetch_data.py](./fetch_data.py) from HuggingFace.
 
-- with SLURM (`sbatch` available), it submits itself, since compute nodes often have no internet.
-  The `#SBATCH` lines are the JURECA-DC defaults (partition `dc-gpu-devel`, one GPU); override
-  them with the standard variables, e.g. `SBATCH_ACCOUNT`, `SBATCH_PARTITION`,
-  `SBATCH_TIMELIMIT`. The log is `<out dir>.log`;
-- with `--local` (or without SLURM), it runs on the current machine and prints to the terminal.
+It runs all cases (or the listed ones, e.g. `wl2d_pif train`), writes `<out dir>/<case>/` and `<out dir>/environment.txt`, and compares with the baseline.
 
-It runs all cases (or the listed ones, e.g. `wl2d_pif train`) with the code of the repository root,
-writes `<out dir>/<case>/` and `<out dir>/environment.txt`, and compares with the baseline. To
-compare again: `python tests/regression/compare.py <out dir> <baseline dir>`.
+To compare again do:
 
-The software environment is set up by `ENVSCRIPT` (default `env/setup_jureca.sh`; `ENVSCRIPT=none`
-uses the current environment). It sets `NEOPIC_ENV_TAG`, which selects the baseline
-`<data dir>/baseline/$NEOPIC_ENV_TAG`; `BASELINE=<dir>` chooses another one.
+> `python tests/regression/compare.py <out dir> <baseline dir>`
+
 
 ## Cases
 
@@ -97,16 +106,15 @@ main (positions scaled by 2π); they are small models for testing, not the model
 The checks of the baseline use tight tolerances (NEOPIC 1e-5), which other GPUs or library
 versions need not meet; the physics and training checks remain meaningful. On another system:
 
-1. set up the environment (`requirements.txt`, PyTorch and CuPy for your CUDA) and use it with
-   `ENVSCRIPT=none` (or write a setup script like `env/setup_jureca.sh` that sets
-   `NEOPIC_ENV_TAG`);
+1. set up the environment as mentioned in [env/README.md](../../env/README.md#environment) and use it with
+   `ENVSCRIPT=none` with exporting `NEOPIC_ENV_TAG` and `NEOPIC_VENV` (or write a setup script like `env/setup_jureca.sh` that sets `NEOPIC_ENV_TAG` and `NEOPIC_VENV`);
 2. run against the JURECA baseline, `BASELINE=<data dir>/baseline/stages2026`, and check that the
    physics checks pass and the baseline differences are small;
 3. for regular use, write a baseline of your environment once
    (`tests/regression/run.sh --local <data dir> <data dir>/baseline/<your tag>`) and compare
    with it afterwards.
 
-## Test data (`<data dir>`)
+## Test data (stored in `<data dir>`)
 
 | path | content |
 |---|---|
@@ -116,8 +124,7 @@ versions need not meet; the physics and training checks remain meaningful. On an
 | `training/` | dataset of the training check |
 | `baseline/<environment>/` | baseline outputs and `environment.txt` for each software environment |
 
-`make_data.py` (kept for reference) created the data files from the full datasets; the dataset card
-describes them.
+[make_data.py](./make_data.py) (kept for reference) created the data files from the full datasets pulled from [HuggingFace](https://huggingface.co/datasets/NEOPIC-framework/neopic-regression); [dataset card](https://huggingface.co/datasets/NEOPIC-framework/neopic-regression) describes the details.
 
 ## Updating the baseline
 
@@ -130,4 +137,4 @@ of the numerics) or for a new environment (e.g. a new Stages on JURECA):
 3. upload it as a new revision of the Hugging Face dataset and pin that revision in
    `fetch_data.py`. Upload only the data, not the run logs and configs (they contain local paths):
    `hf upload NEOPIC-framework/neopic-regression <data dir> . --repo-type dataset --exclude "baseline/**/config.yaml" "baseline/**/eval.log" "baseline/**/*.md" "baseline/**/*.png" "baseline/**/*.pt"`;
-4. say in the PR why the baseline changed.
+4. explain in the PR why the baseline changed.
