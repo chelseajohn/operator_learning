@@ -17,93 +17,17 @@ Main training script for 1D/2D/3D Fourier Neural Operator models.
 
 **Usage:**
 ```bash
-python train.py --config config.yaml --epochs 50 --trainDir results/
+python train.py --config config.yaml 
 ```
 
-**Key Parameters:**
-- `--config`: YAML configuration file (default: `config.yaml`)
-- `--trainDir`: Directory to store training results (default: `trainDir`)
-- `--epochs`: Number of training epochs (default: 200)
-- `--checkpoint`: Model checkpoint to resume from
-- `--saveInterval`: Checkpoint saving interval (default: 100)
-- `--disableTensorboard`: Disable Tensorboard logging
-- `--lossesFile`: File to write loss values
-- `--benchmark` : To get benchmark matrices
-- `--use_amp` : To use mixed precision training (Float32/Float16)
-- `--use_complex_amp` : To use explicit casting of torch.complex64 to torch.complex32
-- `--model_dtype` : To set the dtype for layers other than FNO-DSE Layer to either float32 or float64 (default: `float32`)
-- `--fno_dtype` : To set the dtype for FNO-DSE Layer to either float32 or float64 (default: `float32`)
-- `--compile_train`: To compile `train()` with `torch.compile`
-- `--compile_mode` : `torch.compile` mode ['eager', 'default', 'reduce-overhead', 'max-autotune', 'max-autotune-no-cudagraphs']
-- `--measure_power`: To measure power and energy during training on GPU using [jpwr](https://github.com/FZJ-JSC/jpwr)
 
-# Rayleigh Benard Convection (RBC) Evaluation
-Comprehensive evaluation script for trained FNO models with detailed analysis and visualization for Rayleigh Benard Convection
-
-**Features:**
-- Multi-timestep autoregressive evaluation
-- Domain decomposition analysis
-- Relative L2 error computation over time
-- Contour plots for solution visualization
-- Spectral analysis and comparison
-- Nusselt number analysis (for 3D)
-- Inference time benchmarking
-- Automated report generation in Markdown format
-
-**Usage:**
-```bash
-python eval{2d,3d}.py --checkpoint model.pt --dataFile dataset.h5 --tSteps 10
-```
-
-**Key Parameters:**
-- `--dataFile`: HDF5 dataset file (default: `dataset.h5`)
-- `--checkpoint`: Trained model checkpoint file
-- `--tSteps`: Number of autoregressive timesteps (default: 1)
-- `--model_dt`: Model timestep (default: 1e-3)
-- `--iSimu`: Simulation index to evaluate (default: 8)
-- `--evalDir`: Output directory for evaluation results (default: `eval`)
-- `--runId`: Run identifier for output files (default: 1)
-- `--imgExt`: Image file extension (default: `png`)
-- `--subtitle`: Subtitle for contour plots (default: `(256,64)`)
-- `--config`: Configuration file for evaluation parameters
-
-**Dataset Requirements**
-
-The scripts work with HDF5 datasets containing:
-- `inputs`: Initial conditions for simulations
-- `outputs`: Target solutions or updates
-- `infos`: Metadata including grid information, timesteps, and dataset parameters
-- `xGrid`, `yGrid`: Spatial grid coordinates (if available)
-
-# Particle In Cell (PIC) Evaluation
+# NEOPIC Evaluation
 Comprehensive evaluation script for trained FNO models with visualization for PIC in 1D/2D/3D
 
 **Usage:**
-```bash
-python eval.py --checkpoint model.pt 
-``` 
-OR
  ```bash
  python eval.py --config  config.yaml
  ```
-
-**Key Parameters:**
-- `--kc`: Wave vector (default: 0.5)  
-- `--NG`: Number of grid points (default: 32)  
-- `--T`: Total simulation time (default: 20)  
-- `--dt`: Time step size (default: 0.05)  
-- `--Vt`: Thermal velocity (default: 1)  
-- `--nParticle`: Number of simulation particles (default: 50)  
-- `--Qm`: Charge per mass (default: -1)  
-- `--checkpoint`: Model checkpoint file (default: None)  
-- `--runId`: Run index for output files (default: 1)  
-- `--imgExt`: Image file extension (default: `png`)  
-- `--evalDir`: Directory to store evaluation results (default: `eval`)  
-- `--dim`: Dimension of the problem (default: 1)
-- `--alpha`: Pertubation (default: 0.5)
-- `--config`: Configuration file for evaluation parameters (default: None)  
-- `--model_dtype` : To set the dtype for layers other than FNO-DSE Layer to either float32 or float64 (default: `float32`)
-- `--fno_dtype` : To set the dtype for FNO-DSE Layer to either float32 or float64 (default: `float32`)
 
 
 # Benchmark
@@ -160,7 +84,7 @@ The script benchmarks various compile mode strategies: ['eager', 'default', 'red
 
 To run inference benchmark with all the compile mode strategies do:
 
-`python fno_compile.py --config=config.yaml --compile_eval=2 --input_shape 5 4 256 64`
+`python fno_compile.py --config=config.yaml --compile_eval=2 --input_shape 5 3 10000`
 
 To run training benchmark with compile mode do:
 

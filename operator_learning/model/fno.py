@@ -105,7 +105,6 @@ class FNO(nn.Module):
                  use_toeplitz=False,
                  use_kb=False,
                  use_finufft=False,
-                 dataset=None,
                  dataClass='pic',
                  use_complex_amp=False,
                  matrix_free=False,
@@ -137,7 +136,6 @@ class FNO(nn.Module):
             "Exactly one of use_dse, use_toeplitz, use_finufft or use_kb must be True."
 
         self.dataClass = dataClass
-        self.dataset = dataset if dataClass == 'rbc' else None
         self.data_type = torch.float16 if use_complex_amp and self.training else dtype  # For P & Q layers
         self.tp_mesh = kwargs.get("tp_mesh", None)
         self.matrix_free = matrix_free
@@ -228,8 +226,6 @@ class FNO(nn.Module):
                 y_pos_min=0.0, y_pos_max=1.0,
                 z_pos_min=0.0, z_pos_max=1.0):
         """
-        RBC2D/3D:
-            x[batchsize, da, nX, nY, (nZ)] -> [batchsize, du, nX, nY, (nZ)] 
         PIC1D/2D/3D:
             x[batchsize, da, nParticle] -> [batchsize, du, nParticle]
             Expects per sample to be normalised to (0,1)
@@ -414,7 +410,6 @@ if __name__ == "__main__":
     model3D = FNO(da=3, dv=32, du=3, n_layers=4, kX=16, kY=16, kZ=16, n_dims=3, use_dse=True, matrix_free=False)
     uIn_1d = torch.rand(5, 2, 100)
     uIn_2d = torch.rand(5, 3, 100)
-    # uIn_3d = torch.rand(5, 5, 64, 64, 32) # rbc
     uIn_3d = torch.rand(5, 3, 100000)
     print_rank0(f"FNO1D Model: {model1D.print_size()}\nOutput:{model1D(uIn_1d).shape}, FNOModel: {model1D}")
     print_rank0(f"FNO2D Model: {model2D.print_size()}\nOutput:{model2D(uIn_2d).shape}, FNOModel: {model2D}")

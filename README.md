@@ -1,8 +1,8 @@
-# Operator Learning
+# NEOPIC
 
 ---
 
-This repository contains implementations, experimental scripts, and documentation related to **operator learning**—a machine learning paradigm focused on learning mappings between infinite-dimensional function spaces, such as solving parametric partial differential equations (PDEs) using neural operators like the [Fourier Neural Operator (FNO)](https://arxiv.org/pdf/2010.08895).
+This repository contains implementations, experimental scripts, and documentation related to **[NEOPIC](https://arxiv.org/abs/2610.40528)** — a framework for learning the field operator in particle-based methods applied to kinetic plasma simulations.
 
 ---
 
@@ -42,9 +42,9 @@ parallel_strategy:
   gpus_per_node: 4       # Number of GPUs per node
 ```
 
-## Particle Parallel Training For PIC (TP)
+## Particle Sharding (TP)
 
-For PIC problem, the data can be parallelised along particle dimension (tensor parallel/ input sharding) in addition to time step dimension which is parallelised with DDP as `(timestep/dp_ranks, channels, nparticle/tp_ranks)` 
+For NEOPIC data can be parallelised along particle dimension (tensor parallel/ input sharding) in addition to time step dimension which is parallelised with DDP as `(timestep/dp_ranks, channels, nparticle/tp_ranks)` 
 
 ### 🔧 Enable DDP + TP in Configuration
 Edit your `config.yaml` to include:
@@ -103,17 +103,16 @@ profile:
   comipile_mode: default      # compiler mode 
 ```
 
-## Problems Solved
 
-- **Rayleigh-Bénard convection** in 2D/3D using FNO, with datasets generated via the pseudo-spectral solver [Dedalus](https://dedalus-project.readthedocs.io/en/latest/) for 2D and [pySDC](https://zenodo.org/records/15196003) for 3D.
-- **Particle-In-Cell** (1D/2D/3D) algorithm using FNO for electric field prediction
-## NEOPIC paper code and models trained with it
+## Paper, Code, Models
 
-The PIC evaluation script is `scripts/pic_eval/eval.py`; its options are listed in the
-`eval` section of `config/electrostatic_plasma2d_pic.yaml`. The configurations of the NEOPIC
-papers are in `config/neopic_paper/` of the tags below.
-Models trained before the merge of the NEOPIC branch (tags `neopic-arxiv-v1` and
-`neopic-arxiv-v1-nufft`) are not reproduced exactly by the current code, which
-(i) maps the normalized positions with 2π instead of 6.28, (ii) orders the 2D Fourier
-modes of the Vandermonde transform as the NUFFT does (no x/y permutation), and (iii) runs
-inference in full FP32 instead of TF32. Use these tags to reproduce the paper results.
+To reproduce the original NEOPIC paper results use tags `neopic-arxiv-v1` and `neopic-arxiv-v1-nufft`. The configurations used for the NEOPIC papers are available in `config/neopic_paper/` in the corresponding Git tags.
+
+The results are not reproduced exactly by the current codebase due to three implementation differences:
+
+- **Position normalization**: Normalized positions are mapped using (2\pi) instead of 6.28.
+
+- **Fourier mode ordering**: The 2D Fourier modes of the Vandermonde transform are ordered consistently with the NUFFT implementation, without the previous x/y permutation.
+
+- **Numerical precision**: Inference is performed in full FP32 rather than TF32.
+

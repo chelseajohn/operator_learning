@@ -44,8 +44,8 @@ print(f'Using device: {device}')
 # FNO model
 model = FNO(**configs['model']).to(device)
 # change according to model 
-input = torch.rand(1, 5, 256, 256, 64).to(device)  
-input_shape = (1, 5, 256, 256, 64)
+input = torch.rand(1, 3, 1000000).to(device)  
+input_shape = (1, 3, 1000000)
 print(f"For FNO model: {config['model']}\nusing input of {input_shape}")
 
 # 1 MAC (Multiply-Accumulate Operations)= 2 FLOPs
