@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Create the small input files of the regression tests from the full datasets. Kept for
-reference: the result is published as the Hugging Face dataset
-NEOPIC-framework/neopic-regression, which the tests download (fetch_data.py).
+Create the small input files of the regression tests from the full datasets.
+Kept for reference: the result is published as the Hugging Face dataset:
+https://huggingface.co/datasets/NEOPIC-framework/neopic-regression
 
   python make_data.py <REGDATA> <source.yaml>
 

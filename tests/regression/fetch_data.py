@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
 Download the regression-test data (checkpoints, inputs, baselines) from the Hugging Face
-dataset repository into REGDATA, if it is not there yet. Run it on a machine with internet
-(on JURECA: a login node; compute nodes have no internet).
+dataset repository into REGDATA, if it is not there yet. 
 
   python tests/regression/fetch_data.py [REGDATA]
 
