@@ -19,7 +19,6 @@ data:
   val_batchSize: 1     # validation local Batch size 
   gas: 1               # gradient accumulation steps
  
-
 model:
   da: 3
   du: 3

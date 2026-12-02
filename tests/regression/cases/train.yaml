@@ -3,9 +3,6 @@ data:
   batchSize: 12
   dataClass: pic
   dataFile: REGDATA/training/PIF2D_weakLandau_50k_QL_normalize.h5
-  outScaling: 1
-  outType: solution
-  sampling_mode: None
   seed: 1234
   space_dim: 2
   trainRatio: 0.8

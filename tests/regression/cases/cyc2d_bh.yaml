@@ -6,8 +6,6 @@ sample:
   step: 1
 data:
   dataClass: pic
-  outType: solution
-  outScaling: 1
   space_dim: 2
   xStep: 1
   yStep: 1
@@ -17,7 +15,6 @@ data:
   trainRatio: 0.8
   batchSize: 12
   val_batchSize: 1
-  sampling_mode: None
 model:
   da: 2
   du: 2
