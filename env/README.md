@@ -12,7 +12,7 @@ bash env/create_venv.sh <venv path>     # NEOPIC_VENV=<venv path>
 source env/setup_jureca.sh              # in every shell or job script
 ```
 
-The shared venv of the `hai_1341 project` is the default `NEOPIC_VENV`, export `NEOPIC_VENV=<venv_path>` to use user JUREAC-DC environment.
+The shared venv of the `hai_1341 project` is the default `NEOPIC_VENV`, export `NEOPIC_VENV=<venv_path>` to use user JURECA-DC environment.
 
 ### Notes:
 - The pip `cufinufft` wheel is built for CUDA 12; `setup_jureca.sh` puts the CUDA 12 runtime and

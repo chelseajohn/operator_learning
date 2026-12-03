@@ -20,6 +20,7 @@ This repository contains implementations, experimental scripts, and documentatio
 
 ```bash
 # Create and activate virtual environment
+export NEOPIC_VENV=<venv path>
 python3 -m venv $NEOPIC_VENV
 source $NEOPIC_VENV/bin/activate
 

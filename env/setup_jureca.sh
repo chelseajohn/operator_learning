@@ -36,7 +36,6 @@ if [ -f "$NEOPIC_VENV/bin/activate" ]; then
     _NV=$(python3 -c "import nvidia, os; print(list(nvidia.__path__)[0])")
     export LD_LIBRARY_PATH=$_NV/cuda_runtime/lib:$_NV/cufft/lib:${LD_LIBRARY_PATH:-}
     unset _NV
-    export PYTHONPATH=$NEOPIC_VENV/lib/python*/site-packages:$PYTHONPATH
 else
     echo "setup_jureca.sh: no venv at $NEOPIC_VENV (create it with env/create_venv.sh)"
 fi

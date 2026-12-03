@@ -15,7 +15,7 @@ data:
   seed: null
   dataFile: Datasets_1D_electrostatic_plasma/PIF1D_4_miniapps_QL_normalize.h5
   trainRatio: 0.8
-  batchSize: 12        # Train Global Batch size
+  batchSize: 20        # Train Global Batch size
   val_batchSize: 1     # validation local Batch size 
   gas: 1               # gradient accumulation steps
  
@@ -95,8 +95,8 @@ eval:
   # ml_time_int: explicit               # explicit or implicit (theta scheme with JFNK, 1D)
   # pifShapeOrder: 2                    # PIF reference: shape function sinc^order (2 = CIC, 4 = high fidelity)
   # pifNufftTol: 1.0e-12                # PIF reference: NUFFT tolerance
-  # bhFile: <PEPC output .h5>           # Barnes-Hut reference (ref: bh); for cyclotron also the initial particles
-  # v0AtMinusHalf: false                # initial velocity at t = -dt/2 as in PEPC (full first Boris step)
+  # bhFile: <Barnes–Hut reference .h5>  # Barnes-Hut reference (ref: bh); for cyclotron also the initial particles
+  # v0AtMinusHalf: false                # initial velocity at t = -dt/2 (full first Boris step)
   # saveEvery: 0                        # write x, v, E every saveEvery steps to HDF5 (0: off)
   # snapshots: false                    # cyclotron: binned density/field snapshots (snapEvery, snapExtent, snapBins)
   # tTrain: null    

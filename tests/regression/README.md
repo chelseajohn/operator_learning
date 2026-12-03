@@ -44,7 +44,7 @@ root:
 SBATCH_ACCOUNT=<account> tests/regression/run.sh <data dir> <out dir>
 ```
 
-To run the regression tests with user environment instead of loading the default [JURECA-DC setup](../tests/regression/README.md#other-systems):
+To run the regression tests with user environment instead of loading the default [JURECA-DC setup](#other-systems):
 
 ```bash
 export NEOPIC_VENV=<venv path>

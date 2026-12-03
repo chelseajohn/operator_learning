@@ -25,7 +25,7 @@
 
 set -u
 LOCAL=0; [ "${1:-}" = --local ] && { LOCAL=1; shift; }
-[ $# -ge 2 ] || { sed -n 7,8p "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n 10,11p "$0"; exit 2; }
 mkdir -p "$1" "$2" || { echo "cannot create $1 or $2" >&2; exit 2; }
 CODE=$(cd "${SLURM_SUBMIT_DIR:-.}" && pwd)
 T=$CODE/tests/regression
@@ -39,14 +39,14 @@ setup_env() {
     fi
 
     # Skip if a Python virtual environment is already active
-    if [ -n "${VIRTUAL_ENV:-}" ]; then
-        echo "Using active environment: $VIRTUAL_ENV"
+    if [ -n "${VIRTUAL_ENV:-}${CONDA_PREFIX:-}" ]; then
+        echo "Using active environment: ${VIRTUAL_ENV:-${CONDA_PREFIX:-}}"
         return 0
     fi
 
     # Check whether user NEOPIC environment exists
-    if [ ! -f "$NEOPIC_VENV/bin/activate" ]; then
-        echo "ERROR: NEOPIC environment not found at: $NEOPIC_VENV" >&2
+    if [ ! -f "${NEOPIC_VENV:-}/bin/activate" ]; then
+        echo "ERROR: no active environment and NEOPIC_VENV not set or not found (${NEOPIC_VENV:-unset})" >&2
         return 1
     fi
 
