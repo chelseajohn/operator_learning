@@ -16,16 +16,26 @@ This repository contains implementations, experimental scripts, and documentatio
 - PyTorch  
 - Python dependencies listed in [requirements.txt](requirements.txt)
 
-### 🔧 Setup Instructions
+### 🔧 Code Setup Instructions
 
 ```bash
+# Create and activate virtual environment
+export NEOPIC_VENV=<venv path>
+python3 -m venv $NEOPIC_VENV
+source $NEOPIC_VENV/bin/activate
+
+# Clone the repository
 git clone https://github.com/chelseajohn/operator_learning.git
 cd operator_learning
-python3 -m venv venv
-source venv/bin/activate
+
+# Install dependencies
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# Optional: Install the package in editable mode
 python -m pip install -e .
 ```
-
+**Note**: To install the environment on [JURECA-DC](https://apps.fz-juelich.de/jsc/hps/jureca/index.html) follow the instructions in [env/README.md](./env/README.md#jureca-dc-tested-setup).
 ---
 
 ## 🚀 Distributed Data Parallel (DDP) Training

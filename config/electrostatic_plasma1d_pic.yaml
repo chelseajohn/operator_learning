@@ -90,6 +90,16 @@ eval:
   use_kb: false                         # Kaiser-Bessel NUFFT
   use_toeplitz: false                   # Toeplitz NUFFT
   use_finufft: true                     # Pytorch-Finufft
+  # --- further PIC evaluation options (defaults in scripts/pic_eval/eval.py) ---
+  # tf32: true                          # NEOPIC inference with TF32 (false: full FP32)
+  # ml_time_int: explicit               # explicit or implicit (theta scheme with JFNK, 1D)
+  # pifShapeOrder: 2                    # PIF reference: shape function sinc^order (2 = CIC, 4 = high fidelity)
+  # pifNufftTol: 1.0e-12                # PIF reference: NUFFT tolerance
+  # bhFile: <Barnes–Hut reference .h5>  # Barnes-Hut reference (ref: bh); for cyclotron also the initial particles
+  # v0AtMinusHalf: false                # initial velocity at t = -dt/2 (full first Boris step)
+  # saveEvery: 0                        # write x, v, E every saveEvery steps to HDF5 (0: off)
+  # snapshots: false                    # cyclotron: binned density/field snapshots (snapEvery, snapExtent, snapBins)
+  # tTrain: null    
   
 testCases:
   bti: 

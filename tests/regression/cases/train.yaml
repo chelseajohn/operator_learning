@@ -1,0 +1,75 @@
+# Training check: 5 epochs of the 2D weak Landau model on 50k particles (fixed seeds)
+data:
+  batchSize: 12
+  dataClass: pic
+  dataFile: REGDATA/training/PIF2D_weakLandau_50k_QL_normalize.h5
+  seed: 1234
+  space_dim: 2
+  trainRatio: 0.8
+  val_batchSize: 1
+  xStep: 1
+  yStep: 1
+  zStep: 1
+loss:
+  name: L1Loss
+lr_scheduler:
+  gamma: 0.5
+  scheduler: StepLR
+  step_size: 50.0
+model:
+  bias: false
+  channel_mlp_expansion: 4
+  da: 2
+  du: 2
+  dv: 32
+  kX: 16
+  kY: 16
+  kZ: None
+  matrix_free: false
+  n_dims: 2
+  n_layers: 4
+  non_linearity: gelu
+  scaling_layers: 2
+  skip_type: soft-gating
+  use_dse: true
+  use_kb: false
+  use_postfnochannel_mlp: false
+  use_skip_connection: false
+  use_toeplitz: false
+optim:
+  lr: 0.001
+  name: adam
+  weight_decay: 0.0001
+parallel_strategy:
+  ddp: false
+  gpus_per_node: 4
+  tp: false
+  tp_size: 1
+profile:
+  benchmark: true
+  compile_eval: 0
+  compile_mode: default
+  compile_train: 0
+  enableProfiler: false
+  evalOnly: true
+  input_shape:
+  - 1
+  - 3
+  - 10000
+  niter: 5
+  profileDir: nsysProf
+  profiler: nsys
+  use_amp: 0
+  use_complex_amp: 0
+sample:
+  iEnd: 401
+  step: 1
+simu:
+  nDim: 2
+  picFile: None
+train:
+  checkpoint: None
+  disableTensorboard: true
+  epochs: 5
+  saveInterval: 5
+  trainDir: EVALDIR

@@ -1,0 +1,17 @@
+# Tolerances and physics bounds of the regression tests (see compare.py).
+# The physics bounds are about 3x the values of the baseline run.
+tol:
+  reference: 1.0e-6   # reference solvers vs baseline (run-to-run noise of the PIF reference: up to 3.4e-8)
+  neopic: 1.0e-5      # NEOPIC (FP32, tf32: false) vs baseline
+cases:
+  wl2d_pif:           {maxEnergyDriftNeopic: 5.0e-5, maxEnergyDriftRef: 7.0e-5, maxFieldEnergyDev: 1.5e-2}
+  cyc2d_bh:           &cyc {maxEnergyDriftNeopic: 1.5e-2, maxEnergyDriftRef: 1.5e-2, maxFieldEnergyDev: 5.0e-3}
+  cyc2d_bh_v0:        *cyc
+  wl3d_bh:            &wl3d {maxEnergyDriftNeopic: 5.0e-5, maxEnergyDriftRef: 2.0e-5, maxFieldEnergyDev: 0.15}
+  wl3d_bh_save:       *wl3d
+  penning3d_pic:      &penning {maxEnergyDriftNeopic: 2.0e-3, maxEnergyDriftRef: 2.0e-3, maxFieldEnergyDev: 5.0e-3}
+  penning3d_pic_save: *penning
+  # NEOPIC implicit (theta = 0.5) vs explicit PIF reference at dt = 1: field energies differ
+  # by the time integration, so only the energy drifts are bounded
+  implicit1d_pif:     {maxEnergyDriftNeopic: 1.5e-3, maxEnergyDriftRef: 4.0e-3}
+  train:              {maxValError: 15.0, maxLossRatio: 0.3}
