@@ -16,17 +16,32 @@ This repository contains implementations, experimental scripts, and documentatio
 - PyTorch  
 - Python dependencies listed in [requirements.txt](requirements.txt)
 
-### 🔧 Setup Instructions
+### 🔧 Code Setup Instructions
 
 ```bash
+# Create and activate virtual environment
+export VENV=<venv path>
+python3 -m venv VENV
+source $VENV/bin/activate
+
+# Clone the repository
 git clone https://github.com/chelseajohn/operator_learning.git
 cd operator_learning
-python3 -m venv venv
-source venv/bin/activate
+
+# Install dependencies
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# Optional: Install the package in editable mode
 python -m pip install -e .
 ```
 
 ---
+
+## Problems Solved
+
+- **Rayleigh-Bénard convection (RBC)** in 2D/3D using FNO, with datasets generated via the pseudo-spectral solver [Dedalus](https://dedalus-project.readthedocs.io/en/latest/) for 2D and [pySDC](https://zenodo.org/records/15196003) for 3D.
+- **Particle-In-Cell (NEOPIC)** (1D/2D/3D) algorithm using FNO for electric field prediction.
 
 ## 🚀 Distributed Data Parallel (DDP) Training
 
@@ -42,7 +57,7 @@ parallel_strategy:
   gpus_per_node: 4       # Number of GPUs per node
 ```
 
-## Particle Parallel Training For PIC (TP)
+## Particle Parallel Training For NEOPIC (TP)
 
 For PIC problem, the data can be parallelised along particle dimension (tensor parallel/ input sharding) in addition to time step dimension which is parallelised with DDP as `(timestep/dp_ranks, channels, nparticle/tp_ranks)` 
 
@@ -103,17 +118,3 @@ profile:
   comipile_mode: default      # compiler mode 
 ```
 
-## Problems Solved
-
-- **Rayleigh-Bénard convection** in 2D/3D using FNO, with datasets generated via the pseudo-spectral solver [Dedalus](https://dedalus-project.readthedocs.io/en/latest/) for 2D and [pySDC](https://zenodo.org/records/15196003) for 3D.
-- **Particle-In-Cell** (1D/2D/3D) algorithm using FNO for electric field prediction
-## NEOPIC paper code and models trained with it
-
-The PIC evaluation script is `scripts/pic_eval/eval.py`; its options are listed in the
-`eval` section of `config/electrostatic_plasma2d_pic.yaml`. The configurations of the NEOPIC
-papers are in `config/neopic_paper/` of the tags below.
-Models trained before the merge of the NEOPIC branch (tags `neopic-arxiv-v1` and
-`neopic-arxiv-v1-nufft`) are not reproduced exactly by the current code, which
-(i) maps the normalized positions with 2π instead of 6.28, (ii) orders the 2D Fourier
-modes of the Vandermonde transform as the NUFFT does (no x/y permutation), and (iii) runs
-inference in full FP32 instead of TF32. Use these tags to reproduce the paper results.
